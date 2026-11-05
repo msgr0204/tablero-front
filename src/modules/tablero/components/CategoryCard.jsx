@@ -6,13 +6,14 @@ import Badge from '../../../components/Badge';
 import Select from '../../../components/Select';
 import ConfirmDiscardModal from '../../../components/ConfirmDiscardModal';
 import VisibilidadToggle from './VisibilidadToggle';
+import EntregaMenu from './EntregaMenu';
 import useIsTouchDevice from '../../../hooks/useIsTouchDevice';
 import { useEstadosPrioridades } from '../contexts/EstadosPrioridadesContext';
 import useTableroBase from '../hooks/useTableroBase';
 import usePermisosTablero from '../hooks/usePermisosTablero';
 import { formatearFecha, formatearFechaHora } from '../../../lib/formatFecha';
 
-function CategoryCard({ category, onUpdate, onRemove, dragHandle, autoEdit, onAutoEditDone }) {
+function CategoryCard({ category, onUpdate, onCambiarEstado, onRemove, dragHandle, autoEdit, onAutoEditDone }) {
   const navigate = useNavigate();
   const base = useTableroBase();
   const { esEstadoFinal, getEstado, getPrioridad, estados, prioridades } = useEstadosPrioridades();
@@ -125,6 +126,7 @@ function CategoryCard({ category, onUpdate, onRemove, dragHandle, autoEdit, onAu
             entregada={Boolean(category.estado && esEstadoFinal(category.estado))}
             puedeEditar={puedeEditar}
             onEdit={handleEdit}
+            onCambiarEstado={(estado) => onCambiarEstado(category.id, estado)}
             onRemove={onRemove}
             dragHandle={dragHandle}
             getEstado={getEstado}
@@ -166,7 +168,7 @@ function CategoryCard({ category, onUpdate, onRemove, dragHandle, autoEdit, onAu
   );
 }
 
-function ViewMode({ category, entregada, puedeEditar, onEdit, onRemove, dragHandle, getEstado, getPrioridad }) {
+function ViewMode({ category, entregada, puedeEditar, onEdit, onCambiarEstado, onRemove, dragHandle, getEstado, getPrioridad }) {
   const isTouch = useIsTouchDevice();
   const visibilityClass = isTouch ? 'opacity-100' : 'opacity-0 group-hover:opacity-100';
 
@@ -187,6 +189,7 @@ function ViewMode({ category, entregada, puedeEditar, onEdit, onRemove, dragHand
           <Badge config={getPrioridad(category.prioridad)} />
         </div>
         <div className="flex items-center gap-[0.1em] flex-shrink-0">
+          <EntregaMenu item={category} onCambiarEstado={onCambiarEstado} />
           {puedeEditar && (
             <>
               <button

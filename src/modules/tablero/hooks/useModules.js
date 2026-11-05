@@ -51,6 +51,21 @@ function useModules(categoriaId) {
     }
   };
 
+  const cambiarEstadoModule = async (id, estado) => {
+    setMutating(true);
+    setError(null);
+    try {
+      const updated = await moduleService.cambiarEstado(id, estado);
+      setModules((prev) => prev.map((m) => (m.id === id ? { ...m, ...updated } : m)));
+      return updated;
+    } catch (err) {
+      setError(err.message);
+      throw err;
+    } finally {
+      setMutating(false);
+    }
+  };
+
   const removeModule = async (id) => {
     setMutating(true);
     setError(null);
@@ -77,7 +92,7 @@ function useModules(categoriaId) {
     }
   };
 
-  return { modules, loading, mutating, error, fetchModules, createModule, updateModule, removeModule, reorderModules };
+  return { modules, loading, mutating, error, fetchModules, createModule, updateModule, cambiarEstadoModule, removeModule, reorderModules };
 }
 
 export default useModules;

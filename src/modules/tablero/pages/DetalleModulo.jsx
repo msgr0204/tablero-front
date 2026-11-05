@@ -16,6 +16,7 @@ import ObservationList from '../components/ObservationList';
 import RequirementItem from '../components/RequirementItem';
 import CompletedRequirementItem from '../components/CompletedRequirementItem';
 import RequirementAttachments from '../components/RequirementAttachments';
+import EntregaMenu from '../components/EntregaMenu';
 import { DetalleModuloSkeleton } from '../components/TableroSkeletons';
 import auditoriaService from '../../auditoria/services/auditoriaService';
 import useModuleDetail from '../hooks/useModuleDetail';
@@ -31,12 +32,12 @@ function DetalleModulo() {
   const { categoriaId, moduloId } = useParams();
   const navigate = useNavigate();
   const base = useTableroBase();
-  const { puedeModificarItem } = usePermisosTablero();
+  const { puedeModificarItem, puedeCrearHijo } = usePermisosTablero();
   const { branding } = useBranding();
   const { estados, prioridades, tipos, getEstado, getPrioridad, getTipo } = useEstadosPrioridades();
   const sensors = useDragSensors();
   const {
-    module, loading, fetchModule, updateDetail,
+    module, loading, fetchModule, updateDetail, cambiarEstado,
     addRequirement, updateRequirement, removeRequirement, reorderRequirements, toggleCompletado,
     addModuleObservation, removeModuleObservation, editModuleObservation,
     addReqObservation, removeReqObservation, editReqObservation,
@@ -139,13 +140,18 @@ function DetalleModulo() {
             <Badge config={getEstado(module.estado)} size="sm" />
             <Badge config={getPrioridad(module.prioridad)} size="sm" />
           </div>
-          <button
-            onClick={() => setIsEditOpen(true)}
-            className="flex-shrink-0 flex items-center gap-[0.4em] px-[0.7em] h-[1.85em] rounded-[0.5em] text-[0.75em] font-semibold font-poppins bg-segundo/10 border border-segundo/25 text-segundo hover:bg-segundo/20 active:scale-95 transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-segundo/50"
-          >
-            <FontAwesomeIcon icon={faPen} className="text-[0.75em]" />
-            Editar módulo
-          </button>
+          <div className="flex items-center gap-[0.5em] flex-shrink-0">
+            <EntregaMenu item={module} onCambiarEstado={cambiarEstado} conTexto />
+            {puedeModificarItem(module) && (
+              <button
+                onClick={() => setIsEditOpen(true)}
+                className="flex-shrink-0 flex items-center gap-[0.4em] px-[0.7em] h-[1.85em] rounded-[0.5em] text-[0.75em] font-semibold font-poppins bg-segundo/10 border border-segundo/25 text-segundo hover:bg-segundo/20 active:scale-95 transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-segundo/50"
+              >
+                <FontAwesomeIcon icon={faPen} className="text-[0.75em]" />
+                Editar módulo
+              </button>
+            )}
+          </div>
         </section>
 
         {/* Body: 2 columnas amplias */}
@@ -157,7 +163,7 @@ function DetalleModulo() {
               <FontAwesomeIcon icon={faListCheck} className="text-segundo/60 text-[0.9em]" />
               <span className="text-[0.85em] font-semibold text-cuarto font-poppins uppercase tracking-wider">Requerimientos</span>
               <span className="text-[0.85em] text-segundo/70 font-poppins font-semibold">· {pendientes.length} pendientes</span>
-              {puedeModificarItem(module) && (
+              {puedeCrearHijo && (
                 <button
                   onClick={() => setIsAddReqOpen(true)}
                   className="ml-auto flex items-center gap-[0.4em] px-[0.7em] h-[1.85em] rounded-[0.5em] text-[0.75em] font-semibold font-poppins bg-segundo/10 border border-segundo/25 text-segundo hover:bg-segundo/20 active:scale-95 transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-segundo/50 flex-shrink-0"

@@ -26,6 +26,11 @@ const categoryService = {
     return normalize(data);
   },
 
+  cambiarEstado: async (id, estado) => {
+    const { data } = await apiClient.patch(`/categorias/${id}/estado`, { estado });
+    return normalize(data);
+  },
+
   remove: async (id) => {
     await apiClient.delete(`/categorias/${id}`);
   },

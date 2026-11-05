@@ -4,12 +4,14 @@ import Badge from '../../../components/Badge';
 import useIsTouchDevice from '../../../hooks/useIsTouchDevice';
 import { useEstadosPrioridades } from '../contexts/EstadosPrioridadesContext';
 import usePermisosTablero from '../hooks/usePermisosTablero';
+import { useAmbito } from '../../../context/AmbitoContext';
 import { formatearFecha } from '../../../lib/formatFecha';
 
 function CompletedRequirementItem({ req, index, onRemove, onToggle, selected, onSelect }) {
   const isTouch = useIsTouchDevice();
   const { getEstado, getPrioridad, getTipo } = useEstadosPrioridades();
   const { puedeEliminarItem, puedeReabrir } = usePermisosTablero();
+  const { esPersonal } = useAmbito();
   const puedeEditar = puedeEliminarItem(req);
 
   return (
@@ -18,7 +20,11 @@ function CompletedRequirementItem({ req, index, onRemove, onToggle, selected, on
         onClick={() => puedeReabrir && onToggle(req.id, false)}
         disabled={!puedeReabrir}
         aria-label="Marcar como pendiente"
-        title={puedeReabrir ? undefined : 'Solo un administrador puede reabrir un requerimiento entregado'}
+        title={puedeReabrir
+          ? undefined
+          : esPersonal
+            ? 'Solo el dueño del tablero puede reabrir un requerimiento entregado'
+            : 'Solo un administrador puede reabrir un requerimiento entregado'}
         className={[
           'w-[1.4em] h-[1.4em] rounded-full border-2 border-segundo bg-segundo/20 flex items-center justify-center flex-shrink-0 transition-all duration-200 focus:outline-none',
           puedeReabrir ? 'hover:bg-segundo/40' : 'opacity-40 cursor-not-allowed',

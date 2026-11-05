@@ -105,7 +105,9 @@ Dentro del mismo tenant/sesión, el usuario alterna entre el tablero de la **emp
 
 El dueño comparte su tablero personal con usuarios del tenant (botón "Equipo" → `EquipoModal`, acceso directo sin invitación). Un colaborador entra al tablero de otro y `apiClient` manda `X-Owner-Id` (guardado como `owner_id` en localStorage, orquestado por `AmbitoContext`: `ownerId` null = mi tablero). El `SelectorTablero` en el header cambia entre "Mi tablero" y los tableros compartidos conmigo. Al cambiar `ownerId`, el `key` del `EstadosPrioridadesProvider` (en `App.jsx`, `${ambito}:${owner}`) remonta y refetchea todo — nunca queda en memoria data del tablero anterior.
 
-Permisos en UI: `hooks/usePermisosTablero.js` es el espejo de la matriz del backend (que es la autoridad) — `puedeModificarItem(item)` (solo el creador edita/borra), `puedeMarcarFinal` y `puedeGestionarCatalogo`/`puedeGestionarEquipo` (solo el dueño). Se usa para ocultar/deshabilitar controles; el backend igual rechaza lo que no corresponda.
+Permisos en UI: `hooks/usePermisosTablero.js` es el espejo de la matriz del backend (que es la autoridad) — `puedeModificarItem(item)` (el creador edita/borra; en empresa también un admin), `puedeCrearHijo` (crear dentro de lo ajeno), `puedeCerrar`/`puedeEntregarItem(item)` (en un tablero personal cualquiera con acceso completa y entrega), `puedeReabrir` y `puedeGestionarCatalogo`/`puedeGestionarEquipo` (solo el dueño en personal). Se usa para ocultar/deshabilitar controles; el backend igual rechaza lo que no corresponda.
+
+Entregar/reabrir una categoría o un módulo sin ser su autor va por `components/EntregaMenu.jsx` (menú con el estado destino → `PATCH /:id/estado`), no por el formulario de edición, que sigue siendo solo del autor.
 
 ## Cómo trabajamos en este proyecto
 

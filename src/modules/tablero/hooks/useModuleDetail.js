@@ -37,6 +37,21 @@ function useModuleDetail(moduleId) {
     }
   };
 
+  const cambiarEstado = async (estado) => {
+    setMutating(true);
+    setError(null);
+    try {
+      const updated = await moduleService.cambiarEstado(moduleId, estado);
+      setModule((prev) => ({ ...prev, ...updated }));
+      return updated;
+    } catch (err) {
+      setError(err.message);
+      throw err;
+    } finally {
+      setMutating(false);
+    }
+  };
+
   const addRequirement = async (payload) => {
     setMutating(true);
     setError(null);
@@ -262,7 +277,7 @@ function useModuleDetail(moduleId) {
   };
 
   return {
-    module, loading, mutating, error, fetchModule, updateDetail,
+    module, loading, mutating, error, fetchModule, updateDetail, cambiarEstado,
     addRequirement, updateRequirement, removeRequirement, reorderRequirements, toggleCompletado,
     addModuleObservation, removeModuleObservation, editModuleObservation,
     addReqObservation, removeReqObservation, editReqObservation,

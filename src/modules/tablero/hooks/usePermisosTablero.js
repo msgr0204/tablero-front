@@ -12,8 +12,11 @@ import { useAmbito } from '../../../context/AmbitoContext';
 //     un administrador también puede intervenir (alguien deja la empresa, hay un
 //     error que corregir), y su intervención queda auditada.
 //  2. CICLO DE CIERRE — completar lo puede hacer cualquiera porque avanza el
-//     trabajo; REABRIR deshace el cierre de otra persona y en empresa se reserva
-//     a administradores.
+//     trabajo, también el colaborador al que le dejaron la tarea. Entregar una
+//     categoría o un módulo no exige ser su autor en un tablero personal; en
+//     empresa sigue siendo del autor o de un administrador. REABRIR deshace el
+//     cierre de otra persona: en empresa es de administradores y en un tablero
+//     personal, de su dueño.
 //  3. CONFIGURACIÓN COMPARTIDA — el catálogo define el vocabulario de todo el
 //     tablero: en empresa lo gestiona un administrador; en un tablero personal,
 //     su dueño.
@@ -37,7 +40,8 @@ function usePermisosTablero() {
   // Aportar contenido dentro de algo ajeno.
   const puedeCrearHijo = true;
 
-  const puedeCerrar = esEmpresa ? true : esDueno;
+  const puedeCerrar = true;
+  const puedeEntregarItem = (item) => (esEmpresa ? puedeModificarItem(item) : true);
   const puedeReabrir = esEmpresa ? esAdmin : esDueno;
 
   const puedeGestionarCatalogo = esEmpresa ? esAdmin : esDueno;
@@ -58,6 +62,7 @@ function usePermisosTablero() {
     puedeEliminarItem,
     puedeCrearHijo,
     puedeCerrar,
+    puedeEntregarItem,
     puedeReabrir,
     puedeGestionarCatalogo,
     puedeReordenar,

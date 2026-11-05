@@ -50,6 +50,11 @@ const moduleService = {
     return normalizeModulo(data);
   },
 
+  cambiarEstado: async (id, estado) => {
+    const { data } = await apiClient.patch(`/modulos/${id}/estado`, { estado });
+    return normalizeModulo(data);
+  },
+
   remove: async (categoriaId, id) => {
     await apiClient.delete(`/modulos/${id}`);
   },

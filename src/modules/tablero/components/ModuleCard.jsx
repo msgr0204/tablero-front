@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCubes, faPen, faListCheck, faTrash, faCircleInfo, faFlag, faLock, faCircleCheck } from '@fortawesome/free-solid-svg-icons';
 import Badge from '../../../components/Badge';
 import ModuleInfoModal from './ModuleInfoModal';
+import EntregaMenu from './EntregaMenu';
 import useIsTouchDevice from '../../../hooks/useIsTouchDevice';
 import useDraft from '../../../hooks/useDraft';
 import { useEstadosPrioridades } from '../contexts/EstadosPrioridadesContext';
@@ -20,7 +21,7 @@ function ordenarPorPrioridad(reqs, getPrioridad) {
   return [...reqs].sort((a, b) => peso(a) - peso(b));
 }
 
-function ModuleCard({ module, onView, onEdit, onRemove, dragHandle }) {
+function ModuleCard({ module, onView, onEdit, onCambiarEstado, onRemove, dragHandle }) {
   const { getEstado, getPrioridad, esEstadoFinal } = useEstadosPrioridades();
   const { puedeModificarItem } = usePermisosTablero();
   const puedeEditar = puedeModificarItem(module);
@@ -70,6 +71,7 @@ function ModuleCard({ module, onView, onEdit, onRemove, dragHandle }) {
             >
               <FontAwesomeIcon icon={faCircleInfo} className="text-[0.75em]" />
             </button>
+            <EntregaMenu item={module} onCambiarEstado={(estado) => onCambiarEstado(module.id, estado)} />
             {puedeEditar && (
               <>
                 <button

@@ -36,7 +36,7 @@ function Tablero() {
   const [autoEditId] = useState(() => searchParams.get('editar'));
   const { branding } = useBranding();
   const { estados, prioridades } = useEstadosPrioridades();
-  const { categories, loading, fetchCategories, createCategory, updateCategory, removeCategory, reorderCategories } = useCategories();
+  const { categories, loading, fetchCategories, createCategory, updateCategory, cambiarEstadoCategory, removeCategory, reorderCategories } = useCategories();
   const { isOpen: isDeleteOpen, confirming: deleting, requestRemove, cancelRemove, confirmRemove, pendingId: deletingId } = useConfirmDelete(removeCategory);
   const { result: filteredCategories, query, setQuery, sort, setSort, filters, setFilter, clearFilters, hasActiveFilters } = useSearchSort(categories, { persistKey: esPersonal ? 'categorias_personal' : 'categorias' });
   const isReorderDisabled = query.trim() !== '' || sort !== 'custom' || hasActiveFilters;
@@ -164,6 +164,7 @@ function Tablero() {
                         key={cat.id}
                         category={cat}
                         onUpdate={updateCategory}
+                        onCambiarEstado={cambiarEstadoCategory}
                         onRemove={requestRemove}
                         dragDisabled={isReorderDisabled}
                         autoEdit={cat.id === autoEditId}
@@ -176,7 +177,7 @@ function Tablero() {
                 <DragOverlay dropAnimation={{ duration: 200, easing: 'ease' }}>
                   {activeCategory && (
                     <div className="rotate-1 scale-105 shadow-2xl shadow-primero-oscuro/60 rounded-[0.85em] opacity-95">
-                      <CategoryCard category={activeCategory} onUpdate={() => {}} onRemove={() => {}} />
+                      <CategoryCard category={activeCategory} onUpdate={() => {}} onCambiarEstado={() => {}} onRemove={() => {}} />
                     </div>
                   )}
                 </DragOverlay>

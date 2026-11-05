@@ -109,7 +109,7 @@ function RequirementItem({ req, index, onUpdate, onRemove, onAddObs, onToggle, s
           onClick={() => puedeCerrar && onToggle(req.id, true)}
           disabled={!puedeCerrar}
           aria-label="Marcar como completado"
-          title={puedeCerrar ? undefined : 'Solo el dueño del tablero puede completar'}
+          title={puedeCerrar ? undefined : 'No puedes completar este requerimiento'}
           className={[
             'w-[1.4em] h-[1.4em] rounded-full border-2 border-cuarto/25 transition-all duration-200 flex-shrink-0 focus:outline-none',
             puedeCerrar ? 'hover:border-segundo hover:bg-segundo/10' : 'opacity-40 cursor-not-allowed',

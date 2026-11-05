@@ -50,6 +50,21 @@ function useCategories() {
     }
   };
 
+  const cambiarEstadoCategory = async (id, estado) => {
+    setMutating(true);
+    setError(null);
+    try {
+      const updated = await categoryService.cambiarEstado(id, estado);
+      setCategories((prev) => prev.map((c) => (c.id === id ? { ...c, ...updated } : c)));
+      return updated;
+    } catch (err) {
+      setError(err.message);
+      throw err;
+    } finally {
+      setMutating(false);
+    }
+  };
+
   const removeCategory = async (id) => {
     setMutating(true);
     setError(null);
@@ -78,7 +93,7 @@ function useCategories() {
 
   return {
     categories, loading, mutating, error,
-    fetchCategories, createCategory, updateCategory, removeCategory, reorderCategories,
+    fetchCategories, createCategory, updateCategory, cambiarEstadoCategory, removeCategory, reorderCategories,
   };
 }
 

@@ -5,7 +5,7 @@ import { faGripVertical } from '@fortawesome/free-solid-svg-icons';
 import ModuleCard from './ModuleCard';
 import useIsTouchDevice from '../../../hooks/useIsTouchDevice';
 
-function SortableModuleCard({ module, onView, onEdit, onRemove, dragDisabled }) {
+function SortableModuleCard({ module, onView, onEdit, onCambiarEstado, onRemove, dragDisabled }) {
   const isTouch = useIsTouchDevice();
   const {
     attributes, listeners, setNodeRef, setActivatorNodeRef,
@@ -40,7 +40,7 @@ function SortableModuleCard({ module, onView, onEdit, onRemove, dragDisabled }) 
 
   return (
     <div ref={setNodeRef} style={style} className="h-full">
-      <ModuleCard module={module} onView={onView} onEdit={onEdit} onRemove={onRemove} dragHandle={dragHandle} />
+      <ModuleCard module={module} onView={onView} onEdit={onEdit} onCambiarEstado={onCambiarEstado} onRemove={onRemove} dragHandle={dragHandle} />
     </div>
   );
 }

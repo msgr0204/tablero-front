@@ -30,7 +30,7 @@ function ModulosCategoria() {
   const { categoriaId } = useParams();
   const navigate = useNavigate();
   const base = useTableroBase();
-  const { puedeModificarItem } = usePermisosTablero();
+  const { puedeCrearHijo } = usePermisosTablero();
   const { branding } = useBranding();
   const { estados, prioridades, esEstadoFinal } = useEstadosPrioridades();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -42,7 +42,7 @@ function ModulosCategoria() {
   const [tab, setTab] = useDraft(`modulos_tab_${categoriaId}`, 'activos');
   const [guardandoModulo, setGuardandoModulo] = useState(false);
   const { category: categoria, fetchCategory } = useCategory(categoriaId);
-  const { modules, loading, fetchModules, createModule, updateModule, removeModule, reorderModules } = useModules(categoriaId);
+  const { modules, loading, fetchModules, createModule, updateModule, cambiarEstadoModule, removeModule, reorderModules } = useModules(categoriaId);
   const { isOpen: isDeleteOpen, confirming: deleting, requestRemove, cancelRemove, confirmRemove, pendingId: deletingId } = useConfirmDelete(removeModule);
 
   // Un módulo "entregado" es el que está en un estado de cierre. Se separan para
@@ -60,9 +60,7 @@ function ModulosCategoria() {
   // Reordenar solo tiene sentido en los activos y sin filtros que alteren el orden.
   const isReorderDisabled = tabEfectivo !== 'activos' || query.trim() !== '' || sort !== 'custom' || hasActiveFilters;
   const sensors = useDragSensors();
-  // Crear módulos hereda la autoría de la categoría padre: solo quien la creó
-  // (o el dueño del tablero) puede agregarle módulos.
-  const puedeCrearModulos = Boolean(categoria) && puedeModificarItem(categoria);
+  const puedeCrearModulos = Boolean(categoria) && puedeCrearHijo;
 
   useEffect(() => {
     fetchCategory().then((found) => {
@@ -183,6 +181,7 @@ function ModulosCategoria() {
                         module={mod}
                         onView={handleViewModule}
                         onEdit={setEditingModule}
+                        onCambiarEstado={cambiarEstadoModule}
                         onRemove={requestRemove}
                         dragDisabled={isReorderDisabled}
                       />
@@ -193,7 +192,7 @@ function ModulosCategoria() {
                 <DragOverlay dropAnimation={{ duration: 200, easing: 'ease' }}>
                   {activeModule && (
                     <div className="rotate-1 scale-105 shadow-2xl shadow-primero-oscuro/60 rounded-[0.85em] opacity-95">
-                      <ModuleCard module={activeModule} onView={() => {}} onEdit={() => {}} onRemove={() => {}} />
+                      <ModuleCard module={activeModule} onView={() => {}} onEdit={() => {}} onCambiarEstado={() => {}} onRemove={() => {}} />
                     </div>
                   )}
                 </DragOverlay>
