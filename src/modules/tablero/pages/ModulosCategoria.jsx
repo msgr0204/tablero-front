@@ -23,6 +23,8 @@ import useConfirmDelete from '../../../hooks/useConfirmDelete';
 import useDraft from '../../../hooks/useDraft';
 import useTableroBase from '../hooks/useTableroBase';
 import usePermisosTablero from '../hooks/usePermisosTablero';
+import { useAmbito } from '../../../context/AmbitoContext';
+import { ErrorAviso } from '../../../components/FormKit';
 import { useBranding } from '../../../context/BrandingContext';
 import { useEstadosPrioridades } from '../contexts/EstadosPrioridadesContext';
 
@@ -30,7 +32,8 @@ function ModulosCategoria() {
   const { categoriaId } = useParams();
   const navigate = useNavigate();
   const base = useTableroBase();
-  const { puedeCrearHijo } = usePermisosTablero();
+  const { puedeCrearHijo, puedeReordenar } = usePermisosTablero();
+  const { esPersonal } = useAmbito();
   const { branding } = useBranding();
   const { estados, prioridades, esEstadoFinal } = useEstadosPrioridades();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -42,7 +45,7 @@ function ModulosCategoria() {
   const [tab, setTab] = useDraft(`modulos_tab_${categoriaId}`, 'activos');
   const [guardandoModulo, setGuardandoModulo] = useState(false);
   const { category: categoria, fetchCategory } = useCategory(categoriaId);
-  const { modules, loading, fetchModules, createModule, updateModule, cambiarEstadoModule, removeModule, reorderModules } = useModules(categoriaId);
+  const { modules, loading, error, fetchModules, createModule, updateModule, cambiarEstadoModule, removeModule, reorderModules } = useModules(categoriaId);
   const { isOpen: isDeleteOpen, confirming: deleting, requestRemove, cancelRemove, confirmRemove, pendingId: deletingId } = useConfirmDelete(removeModule);
 
   // Un módulo "entregado" es el que está en un estado de cierre. Se separan para
@@ -56,9 +59,10 @@ function ModulosCategoria() {
   const tabEfectivo = tab === 'entregados' && entregados.length === 0 && !loading ? 'activos' : tab;
   const listaTab = tabEfectivo === 'entregados' ? entregados : activos;
 
-  const { result: filteredModules, query, setQuery, sort, setSort, filters, setFilter, clearFilters, hasActiveFilters } = useSearchSort(listaTab, { persistKey: 'modulos' });
+  const { result: filteredModules, query, setQuery, sort, setSort, filters, setFilter, clearFilters, hasActiveFilters } = useSearchSort(listaTab, { persistKey: esPersonal ? 'modulos_personal' : 'modulos' });
+  const filtrosImpidenOrden = query.trim() !== '' || sort !== 'custom' || hasActiveFilters;
   // Reordenar solo tiene sentido en los activos y sin filtros que alteren el orden.
-  const isReorderDisabled = tabEfectivo !== 'activos' || query.trim() !== '' || sort !== 'custom' || hasActiveFilters;
+  const isReorderDisabled = !puedeReordenar || tabEfectivo !== 'activos' || filtrosImpidenOrden;
   const sensors = useDragSensors();
   const puedeCrearModulos = Boolean(categoria) && puedeCrearHijo;
 
@@ -95,7 +99,8 @@ function ModulosCategoria() {
     const oldIndex = activos.findIndex((m) => m.id === active.id);
     const newIndex = activos.findIndex((m) => m.id === over.id);
     const activosReordenados = arrayMove(activos, oldIndex, newIndex).map((m) => m.id);
-    reorderModules([...activosReordenados, ...entregados.map((m) => m.id)]);
+    // Si falla, el hook ya devuelve el orden anterior y expone el error.
+    reorderModules([...activosReordenados, ...entregados.map((m) => m.id)]).catch(() => {});
   };
 
   return (
@@ -122,6 +127,12 @@ function ModulosCategoria() {
       </AppHeader>
 
       <main className="px-[1em] sm:px-[1.5em] xl:px-[2em] py-[1em] sm:py-[1.5em]">
+        {error && (
+          <div className="mb-[0.75em]">
+            <ErrorAviso>{error}</ErrorAviso>
+          </div>
+        )}
+
         {loading && <TableroSkeleton etiqueta="Cargando los módulos" />}
 
         {!loading && modules.length === 0 && <EmptyState onAction={() => setIsCreateOpen(true)} puedeCrear={puedeCrearModulos} />}
@@ -168,7 +179,7 @@ function ModulosCategoria() {
               </div>
             ) : (
               <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-                {isReorderDisabled && (
+                {puedeReordenar && tabEfectivo === 'activos' && filtrosImpidenOrden && (
                   <p className="text-[0.75em] text-cuarto/40 font-roboto mb-[0.75em]">
                     Limpia los filtros y selecciona "Personalizado" para reordenar los módulos.
                   </p>

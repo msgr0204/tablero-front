@@ -114,11 +114,11 @@ function useModuleDetail(moduleId) {
     }
   };
 
-  const toggleCompletado = async (reqId, completado, estadoRestaurado) => {
+  const toggleCompletado = async (reqId, completado) => {
     setMutating(true);
     setError(null);
     try {
-      const updated = await moduleService.toggleCompletado(moduleId, reqId, completado, estadoRestaurado);
+      const updated = await moduleService.toggleCompletado(moduleId, reqId, completado);
       setModule((prev) => ({
         ...prev,
         requerimientos: prev.requerimientos.map((r) => (r.id === reqId ? updated : r)),

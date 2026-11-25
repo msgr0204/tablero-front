@@ -81,13 +81,19 @@ Siempre normalizar `''`/`undefined` a `null` antes de comparar contra lo que vin
 - `isDirty` se calcula comparando cada campo editable contra el valor original — nunca se asume "hay cambios" solo porque el usuario entró a modo edición.
 - Botón guardar (check): si `!isDirty`, solo cierra el modo edición, NUNCA llama al backend ni dispara notificación.
 - Botón cancelar (X): si `isDirty`, abre `components/ConfirmDiscardModal.jsx` antes de descartar; si no hay cambios, cierra directo.
-- `autoEdit`/`onAutoEditDone` (ver `CategoryCard.jsx` + `Tablero.jsx`): patrón para abrir una card específica en modo edición al llegar desde otra parte de la app (ej. el link de una notificación) vía query param `?editar=<id>` — el query param se limpia recién cuando el usuario cierra/guarda esa edición, NUNCA en un `useEffect` al montar (React StrictMode hace un montaje fantasma en desarrollo que limpiaría el param antes de que la página real lo use).
+- Si guardar falla, la edición queda abierta con lo escrito (`catch` vacío en el componente) y el motivo lo muestra la página con el `error` del hook (`<ErrorAviso>` de `FormKit`).
+
+## Errores visibles y sesión
+
+- `lib/apiClient.js` reemplaza `err.message` por el mensaje del backend (ya en español), así que en hooks y componentes `err.message` sirve tal cual en pantalla.
+- Toda acción sin formulario propio (completar, editar en la fila, entregar, reordenar, eliminar) deja su error en el hook, y `Tablero`, `ModulosCategoria` y `DetalleModulo` lo muestran con `<ErrorAviso>{error}</ErrorAviso>`. Quien llama a una mutación que relanza y no reacciona al fallo la cierra con `.catch(() => {})` y un comentario: nunca deja una promesa rechazada sin manejar.
+- Sesión: `lib/sesion.js#cerrarSesion` borra lo que el navegador guarda de la persona (`token`, `ambito`, `owner_id`, `draft_*`, `filtro_*`) y recarga en `/auth/login`, así no sobrevive nada en memoria del usuario anterior. Lo usan `AuthContext#logout` y el interceptor de `apiClient` ante un 401 de una petición con token (sesión vencida o cuenta desactivada).
 
 ## Branding dinámico por tenant
 
 - `context/BrandingContext.jsx` aplica las 16 variables CSS (`--color-primero`, etc.) sobre `:root` vía `lib/applyBrandingColors.js`, sincronizado con `tenant` de `AuthContext`.
 - La paleta fija en `index.css` es la de Quantum — es la identidad de la pantalla pública de login/registro, nunca debe cambiar por la plantilla elegida por un tenant.
-- Al cerrar sesión o si el token expira, SIEMPRE llamar `resetBrandingColors()` (en `AuthContext#logout` y en el catch de `fetchPerfil`) — si no, el login queda pintado con los colores del último tenant, porque las variables CSS quedan inline en el DOM y nada las revierte solo.
+- Las variables CSS de la marca quedan inline en el DOM y nada las revierte solo. Cerrar sesión recarga la página (`lib/sesion.js`), lo que las descarta; el único camino sin recarga, el catch de `fetchPerfil` al arrancar con un token inválido, llama `resetBrandingColors()`. Si no, el login quedaría pintado con los colores del último tenant.
 - `components/Modal.jsx` se monta vía `createPortal` a `document.body`, nunca inline — si se renderiza dentro de un ancestro con `transform` (Framer Motion, headers `sticky`), el `position: fixed` del overlay se ancla a ese ancestro en vez del viewport completo, rompiendo el centrado.
 
 ## Ámbito: tablero de empresa vs "Mi tablero" (personal)
@@ -103,9 +109,9 @@ Dentro del mismo tenant/sesión, el usuario alterna entre el tablero de la **emp
 
 ### Compartir el tablero personal (equipo/colaboradores)
 
-El dueño comparte su tablero personal con usuarios del tenant (botón "Equipo" → `EquipoModal`, acceso directo sin invitación). Un colaborador entra al tablero de otro y `apiClient` manda `X-Owner-Id` (guardado como `owner_id` en localStorage, orquestado por `AmbitoContext`: `ownerId` null = mi tablero). El `SelectorTablero` en el header cambia entre "Mi tablero" y los tableros compartidos conmigo. Al cambiar `ownerId`, el `key` del `EstadosPrioridadesProvider` (en `App.jsx`, `${ambito}:${owner}`) remonta y refetchea todo — nunca queda en memoria data del tablero anterior.
+El dueño comparte su tablero personal con usuarios del tenant (botón "Equipo" → `EquipoModal`, acceso directo sin invitación). Un colaborador entra al tablero de otro y `apiClient` manda `X-Owner-Id` (guardado como `owner_id` en localStorage, orquestado por `AmbitoContext`: `ownerId` null = mi tablero). La navegación entre tableros vive en el `Sidebar` ("Mi tablero", "Tableros de equipo") y en `/equipos`, cuyas rutas `/equipos/:ownerId/*` fijan el tablero ajeno desde la URL (`AmbitoScope`). Al cambiar `ownerId`, el `key` del `EstadosPrioridadesProvider` (en `App.jsx`, `${ambito}:${owner}`) remonta y refetchea todo — nunca queda en memoria data del tablero anterior.
 
-Permisos en UI: `hooks/usePermisosTablero.js` es el espejo de la matriz del backend (que es la autoridad) — `puedeModificarItem(item)` (el creador edita/borra; en empresa también un admin), `puedeCrearHijo` (crear dentro de lo ajeno), `puedeCerrar`/`puedeEntregarItem(item)` (en un tablero personal cualquiera con acceso completa y entrega), `puedeReabrir` y `puedeGestionarCatalogo`/`puedeGestionarEquipo` (solo el dueño en personal). Se usa para ocultar/deshabilitar controles; el backend igual rechaza lo que no corresponda.
+Permisos en UI: `hooks/usePermisosTablero.js` es el espejo de la matriz del backend (que es la autoridad) — `puedeModificarItem(item)` (el creador edita/borra; en empresa también un admin), `puedeCrearHijo` (crear dentro de lo ajeno), `puedeCerrar`/`puedeEntregarItem(item)` (en un tablero personal cualquiera con acceso completa y entrega), `puedeReabrir`, `puedeReordenar` (sin él no se muestra el asa de arrastre) y `puedeGestionarCatalogo`/`puedeGestionarEquipo` (solo el dueño en personal). Se usa para ocultar/deshabilitar controles; el backend igual rechaza lo que no corresponda.
 
 Entregar/reabrir una categoría o un módulo sin ser su autor va por `components/EntregaMenu.jsx` (menú con el estado destino → `PATCH /:id/estado`), no por el formulario de edición, que sigue siendo solo del autor.
 

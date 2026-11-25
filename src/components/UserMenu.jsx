@@ -60,7 +60,6 @@ function UserMenu() {
   const handleLogout = () => {
     setOpen(false);
     logout();
-    navigate('/auth/login', { replace: true });
   };
 
   const handleNavigate = (ruta) => {

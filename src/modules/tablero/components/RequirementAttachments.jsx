@@ -17,7 +17,15 @@ function nombrarPegado(tipo) {
   return `captura-${sello}.${extension}`;
 }
 
-function RequirementAttachments({ adjuntos = [], onAdd, onRemove }) {
+// Se valida en el navegador lo mismo que exige el servidor: un aviso inmediato
+// es más útil que un rechazo después de subir cinco megas.
+function motivoDeRechazo(archivo) {
+  if (!TIPOS_PERMITIDOS.includes(archivo.type)) return 'Solo se permiten imágenes JPG, PNG o WEBP';
+  if (archivo.size > TAMANO_MAXIMO_BYTES) return 'La imagen supera el máximo de 5 MB';
+  return null;
+}
+
+function RequirementAttachments({ adjuntos = [], onAdd, onRemove, puedeQuitar = false }) {
   const isTouch = useIsTouchDevice();
   const inputRef = useRef(null);
   const zonaRef = useRef(null);
@@ -31,6 +39,11 @@ function RequirementAttachments({ adjuntos = [], onAdd, onRemove }) {
   const puedeAgregar = adjuntos.length < MAXIMO_ADJUNTOS;
 
   const subir = useCallback(async (archivo) => {
+    const motivo = motivoDeRechazo(archivo);
+    if (motivo) {
+      setError(motivo);
+      return;
+    }
     setError('');
     setSubiendo(true);
     try {
@@ -74,17 +87,6 @@ function RequirementAttachments({ adjuntos = [], onAdd, onRemove }) {
       const archivo = imagen.getAsFile();
       if (!archivo) return;
 
-      // Se valida aquí lo mismo que exige el servidor: un aviso inmediato es más
-      // útil que un 400 después de subir cinco megas.
-      if (!TIPOS_PERMITIDOS.includes(archivo.type)) {
-        setError('Solo se permiten imágenes JPG, PNG o WEBP');
-        return;
-      }
-      if (archivo.size > TAMANO_MAXIMO_BYTES) {
-        setError('La imagen supera el máximo de 5 MB');
-        return;
-      }
-
       subir(new File([archivo], nombrarPegado(archivo.type), { type: archivo.type }));
     };
 
@@ -95,10 +97,13 @@ function RequirementAttachments({ adjuntos = [], onAdd, onRemove }) {
   const handleEliminar = async () => {
     const adjuntoId = porEliminar;
     setEliminandoId(adjuntoId);
+    setError('');
     try {
       await onRemove(adjuntoId);
-      setPorEliminar(null);
+    } catch (err) {
+      setError(err.message);
     } finally {
+      setPorEliminar(null);
       setEliminandoId(null);
     }
   };
@@ -146,18 +151,20 @@ function RequirementAttachments({ adjuntos = [], onAdd, onRemove }) {
                 >
                   <img src={adjunto.url} alt="Adjunto del requerimiento" className="w-full h-full object-cover" draggable={false} />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setPorEliminar(adjunto.id)}
-                  disabled={eliminandoId === adjunto.id}
-                  aria-label="Eliminar imagen"
-                  className={`${isTouch ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'} absolute top-[0.3em] right-[0.3em] w-[1.75em] h-[1.75em] flex items-center justify-center rounded-[0.4em] bg-primero-oscuro/80 text-cuarto/70 hover:text-quinto-claro transition-all duration-200 focus:outline-none disabled:opacity-50`}
-                >
-                  {eliminandoId === adjunto.id
-                    ? <div className="w-[0.75em] h-[0.75em] border border-cuarto/40 border-t-cuarto rounded-full animate-spin" />
-                    : <FontAwesomeIcon icon={faTrash} className="text-[0.7em]" />
-                  }
-                </button>
+                {puedeQuitar && (
+                  <button
+                    type="button"
+                    onClick={() => setPorEliminar(adjunto.id)}
+                    disabled={eliminandoId === adjunto.id}
+                    aria-label="Eliminar imagen"
+                    className={`${isTouch ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'} absolute top-[0.3em] right-[0.3em] w-[1.75em] h-[1.75em] flex items-center justify-center rounded-[0.4em] bg-primero-oscuro/80 text-cuarto/70 hover:text-quinto-claro transition-all duration-200 focus:outline-none disabled:opacity-50`}
+                  >
+                    {eliminandoId === adjunto.id
+                      ? <div className="w-[0.75em] h-[0.75em] border border-cuarto/40 border-t-cuarto rounded-full animate-spin" />
+                      : <FontAwesomeIcon icon={faTrash} className="text-[0.7em]" />
+                    }
+                  </button>
+                )}
               </div>
             ))}
           </div>

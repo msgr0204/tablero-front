@@ -21,7 +21,6 @@ function Sidebar({ isOpen, onClose }) {
   const handleLogout = () => {
     onClose();
     logout();
-    navigate('/auth/login', { replace: true });
   };
 
   const nombreMarca = branding?.nombreMarca ?? 'Tareq';

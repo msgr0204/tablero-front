@@ -5,8 +5,8 @@ import { Campo, Seccion, CamposGrid, ErrorAviso, inputClass } from '../../../com
 import { useAuth } from '../../../context/AuthContext';
 
 const ROLES = [
-  { value: 'admin', label: 'Administrador' },
   { value: 'miembro', label: 'Miembro' },
+  { value: 'admin', label: 'Administrador' },
 ];
 
 const ESTADOS = [
@@ -27,7 +27,7 @@ function UsuarioForm({ onSubmit, initialValues, onLoadingChange }) {
     email: initialValues?.email ?? '',
     password: '',
     confirmPassword: '',
-    rol: initialValues?.rol ?? 'admin',
+    rol: initialValues?.rol ?? 'miembro',
     estado: initialValues?.activo === false ? 'inactivo' : 'activo',
     cargo: initialValues?.cargo ?? '',
     telefono: initialValues?.telefono ?? '',

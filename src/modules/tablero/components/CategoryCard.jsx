@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPen, faTrash, faGripVertical, faCheck, faXmark, faLock } from '@fortawesome/free-solid-svg-icons';
@@ -13,14 +13,13 @@ import useTableroBase from '../hooks/useTableroBase';
 import usePermisosTablero from '../hooks/usePermisosTablero';
 import { formatearFecha, formatearFechaHora } from '../../../lib/formatFecha';
 
-function CategoryCard({ category, onUpdate, onCambiarEstado, onRemove, dragHandle, autoEdit, onAutoEditDone }) {
+function CategoryCard({ category, onUpdate, onCambiarEstado, onRemove, dragHandle }) {
   const navigate = useNavigate();
   const base = useTableroBase();
   const { esEstadoFinal, getEstado, getPrioridad, estados, prioridades } = useEstadosPrioridades();
   const { puedeModificarItem, puedeMarcarVisibilidad } = usePermisosTablero();
   const puedeEditar = puedeModificarItem(category);
-  const cardRef = useRef(null);
-  const [editing, setEditing] = useState(autoEdit ?? false);
+  const [editing, setEditing] = useState(false);
   const [nombre, setNombre] = useState(category.nombre);
   const [descripcion, setDescripcion] = useState(category.descripcion ?? '');
   const [fechaEntrega, setFechaEntrega] = useState(category.fecha_entrega ?? '');
@@ -41,10 +40,6 @@ function CategoryCard({ category, onUpdate, onCambiarEstado, onRemove, dragHandl
     ((estado && esEstadoFinal(estado)) ? null : (prioridad || null)) !== (category.prioridad ?? null) ||
     (puedeMarcarVisibilidad && visibilidad !== (category.visibilidad ?? 'publico'));
 
-  useEffect(() => {
-    if (autoEdit) cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, [autoEdit]);
-
   const handleNavigate = () => {
     if (!editing) navigate(`${base}/${category.id}/modulos`);
   };
@@ -61,30 +56,25 @@ function CategoryCard({ category, onUpdate, onCambiarEstado, onRemove, dragHandl
     setEditing(true);
   };
 
-  const cerrarEdicion = () => {
-    setEditing(false);
-    if (autoEdit) onAutoEditDone?.();
-  };
-
   const handleCancel = (e) => {
     e.stopPropagation();
     if (isDirty) {
       setConfirmingDiscard(true);
       return;
     }
-    cerrarEdicion();
+    setEditing(false);
   };
 
   const handleDiscard = () => {
     setConfirmingDiscard(false);
-    cerrarEdicion();
+    setEditing(false);
   };
 
   const handleSave = async (e) => {
     e.stopPropagation();
     if (!nombre.trim()) return;
     if (!isDirty) {
-      cerrarEdicion();
+      setEditing(false);
       return;
     }
     setSaving(true);
@@ -98,7 +88,10 @@ function CategoryCard({ category, onUpdate, onCambiarEstado, onRemove, dragHandl
         prioridad: (estado && esEstadoFinal(estado)) ? null : (prioridad || null),
         ...(puedeMarcarVisibilidad ? { visibilidad } : {}),
       });
-      cerrarEdicion();
+      setEditing(false);
+    } catch {
+      // La edición queda abierta con lo escrito; el motivo lo muestra la página
+      // con el error del hook.
     } finally {
       setSaving(false);
     }
@@ -106,7 +99,6 @@ function CategoryCard({ category, onUpdate, onCambiarEstado, onRemove, dragHandl
 
   return (
     <div
-      ref={cardRef}
       onClick={handleNavigate}
       role={editing ? undefined : 'button'}
       tabIndex={editing ? undefined : 0}

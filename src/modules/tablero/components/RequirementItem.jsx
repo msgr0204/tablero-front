@@ -14,7 +14,7 @@ import { useEstadosPrioridades } from '../contexts/EstadosPrioridadesContext';
 import usePermisosTablero from '../hooks/usePermisosTablero';
 import { formatearFecha, formatearFechaHora } from '../../../lib/formatFecha';
 
-function RequirementItem({ req, index, onUpdate, onRemove, onAddObs, onToggle, selected, onSelect, onVisto }) {
+function RequirementItem({ req, index, onUpdate, onRemove, onAddObs, onToggle, selected, onSelect, onVisto, arrastrable = false }) {
   const isTouch = useIsTouchDevice();
   const { getEstado, getPrioridad, getTipo, esEstadoFinal } = useEstadosPrioridades();
   const { puedeModificarItem, puedeCerrar } = usePermisosTablero();
@@ -40,7 +40,7 @@ function RequirementItem({ req, index, onUpdate, onRemove, onAddObs, onToggle, s
     (fechaEntrega || null) !== (req.fecha_entrega ?? null) ||
     false; // (diasMaximos !== '' ? parseInt(diasMaximos, 10) : null) !== (req.dias_maximos ?? null);
 
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: req.id });
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: req.id, disabled: !arrastrable });
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -79,6 +79,9 @@ function RequirementItem({ req, index, onUpdate, onRemove, onAddObs, onToggle, s
         // dias_maximos: diasMaximos !== '' ? parseInt(diasMaximos, 10) : null,
       });
       setEditing(false);
+    } catch {
+      // La edición queda abierta con lo escrito; el motivo lo muestra la página
+      // con el error del hook.
     } finally {
       setSaving(false);
     }
@@ -194,19 +197,21 @@ function RequirementItem({ req, index, onUpdate, onRemove, onAddObs, onToggle, s
                   </button>
                 </>
               )}
-              <div
-                ref={setActivatorNodeRef}
-                {...attributes}
-                {...listeners}
-                style={{ touchAction: 'none' }}
-                aria-label="Arrastrar requerimiento"
-                className={[
-                  'w-[1.75em] h-[1.75em] flex items-center justify-center rounded-[0.4em] text-cuarto/20 hover:text-segundo/60 cursor-grab active:cursor-grabbing transition-all duration-200 focus:outline-none',
-                  isTouch ? 'opacity-100' : 'opacity-0 group-hover/req:opacity-100',
-                ].join(' ')}
-              >
-                <FontAwesomeIcon icon={faGripVertical} className="text-[0.8em]" />
-              </div>
+              {arrastrable && (
+                <div
+                  ref={setActivatorNodeRef}
+                  {...attributes}
+                  {...listeners}
+                  style={{ touchAction: 'none' }}
+                  aria-label="Arrastrar requerimiento"
+                  className={[
+                    'w-[1.75em] h-[1.75em] flex items-center justify-center rounded-[0.4em] text-cuarto/20 hover:text-segundo/60 cursor-grab active:cursor-grabbing transition-all duration-200 focus:outline-none',
+                    isTouch ? 'opacity-100' : 'opacity-0 group-hover/req:opacity-100',
+                  ].join(' ')}
+                >
+                  <FontAwesomeIcon icon={faGripVertical} className="text-[0.8em]" />
+                </div>
+              )}
             </>
           )}
         </div>

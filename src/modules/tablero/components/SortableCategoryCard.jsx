@@ -5,7 +5,7 @@ import { faGripVertical } from '@fortawesome/free-solid-svg-icons';
 import CategoryCard from './CategoryCard';
 import useIsTouchDevice from '../../../hooks/useIsTouchDevice';
 
-function SortableCategoryCard({ category, onUpdate, onCambiarEstado, onRemove, dragDisabled, autoEdit, onAutoEditDone }) {
+function SortableCategoryCard({ category, onUpdate, onCambiarEstado, onRemove, dragDisabled }) {
   const isTouch = useIsTouchDevice();
   const {
     attributes, listeners, setNodeRef, setActivatorNodeRef,
@@ -40,7 +40,7 @@ function SortableCategoryCard({ category, onUpdate, onCambiarEstado, onRemove, d
 
   return (
     <div ref={setNodeRef} style={style} className="h-full">
-      <CategoryCard category={category} onUpdate={onUpdate} onCambiarEstado={onCambiarEstado} onRemove={onRemove} dragHandle={dragHandle} autoEdit={autoEdit} onAutoEditDone={onAutoEditDone} />
+      <CategoryCard category={category} onUpdate={onUpdate} onCambiarEstado={onCambiarEstado} onRemove={onRemove} dragHandle={dragHandle} />
     </div>
   );
 }

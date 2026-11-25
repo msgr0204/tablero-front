@@ -11,14 +11,14 @@ function useConfirmDelete(onRemove) {
     setConfirming(true);
     try {
       await onRemove(pendingId);
-      setPendingId(null);
+    } catch {
+      // El motivo lo muestra la página con el error del hook. El modal se
+      // cierra igual: abierto, tapaba justo ese aviso.
     } finally {
+      setPendingId(null);
       setConfirming(false);
     }
   };
-
-
-  
 
   return { pendingId, isOpen: pendingId !== null, confirming, requestRemove, cancelRemove, confirmRemove };
 }

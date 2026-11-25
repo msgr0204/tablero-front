@@ -6,6 +6,8 @@ import { faGripVertical, faPen, faTrash, faCheck, faXmark } from '@fortawesome/f
 import Badge from '../../../components/Badge';
 import ConfirmDiscardModal from '../../../components/ConfirmDiscardModal';
 import ConfirmDeleteModal from '../../../components/ConfirmDeleteModal';
+import Modal from '../../../components/Modal';
+import ModalActions from '../../../components/ModalActions';
 import useIsTouchDevice from '../../../hooks/useIsTouchDevice';
 import usePermisosTablero from '../hooks/usePermisosTablero';
 
@@ -22,6 +24,7 @@ function EstadoPrioridadItem({ item, isEstado, onUpdate, onRemove, nombreEntidad
   const [error, setError] = useState('');
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [confirmandoCierre, setConfirmandoCierre] = useState(false);
   const [removing, setRemoving] = useState(false);
 
   const isDirty =
@@ -38,12 +41,9 @@ function EstadoPrioridadItem({ item, isEstado, onUpdate, onRemove, nombreEntidad
     zIndex: isDragging ? 50 : 'auto',
   };
 
-  const handleSave = async () => {
-    if (!label.trim()) return;
-    if (!isDirty) {
-      setEditing(false);
-      return;
-    }
+  const cambiaCierre = isEstado && esEstadoFinal !== (item.es_estado_final ?? false);
+
+  const guardar = async () => {
     setSaving(true);
     setError('');
     try {
@@ -55,7 +55,23 @@ function EstadoPrioridadItem({ item, isEstado, onUpdate, onRemove, nombreEntidad
       setError(err.response?.data?.message ?? err.message);
     } finally {
       setSaving(false);
+      setConfirmandoCierre(false);
     }
+  };
+
+  // Cambiar qué estado cierra completa o reabre de golpe todo lo que ya está en
+  // él (el backend lo alinea). Es demasiado para que pase sin un aviso.
+  const handleSave = () => {
+    if (!label.trim()) return;
+    if (!isDirty) {
+      setEditing(false);
+      return;
+    }
+    if (cambiaCierre) {
+      setConfirmandoCierre(true);
+      return;
+    }
+    guardar();
   };
 
   const resetForm = () => {
@@ -219,6 +235,28 @@ function EstadoPrioridadItem({ item, isEstado, onUpdate, onRemove, nombreEntidad
         onCancel={() => setConfirmingDelete(false)}
         onConfirm={handleConfirmRemove}
       />
+
+      <Modal
+        isOpen={confirmandoCierre}
+        onClose={() => setConfirmandoCierre(false)}
+        title={esEstadoFinal ? 'Convertir en estado de cierre' : 'Quitar estado de cierre'}
+        size="sm"
+        footer={
+          <ModalActions
+            type="button"
+            onCancel={() => setConfirmandoCierre(false)}
+            onConfirm={guardar}
+            confirmLabel="Continuar"
+            loading={saving}
+          />
+        }
+      >
+        <p className="text-[0.875em] text-cuarto/70 font-roboto leading-relaxed">
+          {esEstadoFinal
+            ? `Los requerimientos que están en "${item.label}" quedarán completados, y su prioridad y su tipo se guardarán hasta que se reabran.`
+            : `Los requerimientos completados en "${item.label}" volverán a estar pendientes y recuperarán su prioridad y su tipo.`}
+        </p>
+      </Modal>
     </li>
   );
 }

@@ -83,11 +83,8 @@ const moduleService = {
     return data.map(normalizeRequerimiento);
   },
 
-  toggleCompletado: async (moduleId, reqId, completado, estadoRestaurado) => {
-    const { data } = await apiClient.patch(`/modulos/requirements/${reqId}/toggle-complete`, {
-      completado,
-      estadoRestaurado,
-    });
+  toggleCompletado: async (moduleId, reqId, completado) => {
+    const { data } = await apiClient.patch(`/modulos/requirements/${reqId}/toggle-complete`, { completado });
     return normalizeRequerimiento(data);
   },
 

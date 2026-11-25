@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import authService from '../modules/auth/services/authService';
 import { resetBrandingColors } from '../lib/applyBrandingColors';
+import { limpiarSesionLocal, cerrarSesion } from '../lib/sesion';
 
 const AuthContext = createContext(null);
 
@@ -20,7 +21,7 @@ function AuthProvider({ children }) {
       setUsuario(data.usuario);
       setTenant(data.tenant);
     } catch {
-      localStorage.removeItem('token');
+      limpiarSesionLocal();
       setUsuario(null);
       setTenant(null);
       resetBrandingColors();
@@ -49,12 +50,7 @@ function AuthProvider({ children }) {
     return data;
   };
 
-  const logout = () => {
-    localStorage.removeItem('token');
-    setUsuario(null);
-    setTenant(null);
-    resetBrandingColors();
-  };
+  const logout = cerrarSesion;
 
   return (
     <AuthContext.Provider value={{ usuario, tenant, loading, login, register, logout, setTenant }}>

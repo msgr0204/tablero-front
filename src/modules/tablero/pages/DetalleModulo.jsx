@@ -26,18 +26,21 @@ import useDragSensors from '../../../hooks/useDragSensors';
 import useConfirmDelete from '../../../hooks/useConfirmDelete';
 import useTableroBase from '../hooks/useTableroBase';
 import { useBranding } from '../../../context/BrandingContext';
+import { useAmbito } from '../../../context/AmbitoContext';
+import { ErrorAviso } from '../../../components/FormKit';
 import { useEstadosPrioridades } from '../contexts/EstadosPrioridadesContext';
 
 function DetalleModulo() {
   const { categoriaId, moduloId } = useParams();
   const navigate = useNavigate();
   const base = useTableroBase();
-  const { puedeModificarItem, puedeCrearHijo } = usePermisosTablero();
+  const { puedeModificarItem, puedeCrearHijo, puedeReordenar } = usePermisosTablero();
+  const { esPersonal } = useAmbito();
   const { branding } = useBranding();
   const { estados, prioridades, tipos, getEstado, getPrioridad, getTipo } = useEstadosPrioridades();
   const sensors = useDragSensors();
   const {
-    module, loading, fetchModule, updateDetail, cambiarEstado,
+    module, loading, error, fetchModule, updateDetail, cambiarEstado,
     addRequirement, updateRequirement, removeRequirement, reorderRequirements, toggleCompletado,
     addModuleObservation, removeModuleObservation, editModuleObservation,
     addReqObservation, removeReqObservation, editReqObservation,
@@ -63,11 +66,12 @@ function DetalleModulo() {
   }, [fetchModule, categoriaId, navigate, base]);
 
   const reqs = module?.requerimientos ?? [];
-  const { result: filteredReqs, query, setQuery, filters, setFilter, hasActiveFilters } = useSearchSort(reqs, { searchKey: 'texto', persistKey: 'requerimientos' });
+  const { result: filteredReqs, query, setQuery, filters, setFilter, hasActiveFilters } = useSearchSort(reqs, { searchKey: 'texto', persistKey: esPersonal ? 'requerimientos_personal' : 'requerimientos' });
 
   if (loading || !module) return <DetalleModuloSkeleton />;
 
   const isReqFilterActive = query.trim() !== '' || hasActiveFilters;
+  const arrastrable = puedeReordenar && !isReqFilterActive;
   const pendientes = filteredReqs.filter((r) => !r.completado);
   const completados = filteredReqs.filter((r) => r.completado);
   const activeReq = reqs.find((r) => r.id === activeReqId);
@@ -106,8 +110,13 @@ function DetalleModulo() {
     const oldIndex = pendientes.findIndex((r) => r.id === active.id);
     const newIndex = pendientes.findIndex((r) => r.id === over.id);
     const reordered = arrayMove(pendientes, oldIndex, newIndex);
-    reorderRequirements([...reordered.map((r) => r.id), ...completados.map((r) => r.id)]);
+    // Si falla, el hook ya devuelve el orden anterior y expone el error.
+    reorderRequirements([...reordered.map((r) => r.id), ...completados.map((r) => r.id)]).catch(() => {});
   };
+
+  // Completar y reabrir se lanzan desde el check de la fila, que no tiene dónde
+  // mostrar un fallo: el motivo lo muestra la página con el error del hook.
+  const completarOReabrir = (reqId, completado) => toggleCompletado(reqId, completado).catch(() => {});
 
   return (
     <div className="min-h-dvh bg-primero text-cuarto font-roboto">
@@ -132,6 +141,7 @@ function DetalleModulo() {
       </AppHeader>
 
       <main className="px-[1em] sm:px-[1.5em] py-[1.25em] sm:py-[1.75em] max-w-[90em] mx-auto flex flex-col gap-[1.5em]">
+        <ErrorAviso>{error}</ErrorAviso>
 
         <section className="bg-primero-claro border border-cuarto/10 rounded-[1em] px-[1em] py-[0.6em] flex items-center justify-between gap-[1em]">
           <div className="flex items-center gap-[0.6em] min-w-0">
@@ -222,14 +232,14 @@ function DetalleModulo() {
                 </div>
               ) : (
                 <>
-                  {isReqFilterActive && (
+                  {puedeReordenar && isReqFilterActive && (
                     <p className="text-[0.75em] text-cuarto/40 font-roboto">
                       Limpia la búsqueda y los filtros para reordenar los requerimientos.
                     </p>
                   )}
 
                   {pendientes.length > 0 && (
-                    isReqFilterActive ? (
+                    !arrastrable ? (
                       <ul className="flex flex-col gap-[0.6em]">
                         {pendientes.map((req, index) => (
                           <RequirementItem
@@ -239,7 +249,7 @@ function DetalleModulo() {
                             onUpdate={updateRequirement}
                             onRemove={requestRemove}
                             onAddObs={addReqObservation}
-                            onToggle={toggleCompletado}
+                            onToggle={completarOReabrir}
                             selected={selectedReqId === req.id}
                             onSelect={handleSelectReq}
                             onVisto={fetchModule}
@@ -258,9 +268,11 @@ function DetalleModulo() {
                                 onUpdate={updateRequirement}
                                 onRemove={requestRemove}
                                 onAddObs={addReqObservation}
-                                onToggle={toggleCompletado}
+                                onToggle={completarOReabrir}
                                 selected={selectedReqId === req.id}
                                 onSelect={handleSelectReq}
+                                onVisto={fetchModule}
+                                arrastrable
                               />
                             ))}
                           </ul>
@@ -292,10 +304,9 @@ function DetalleModulo() {
                             req={req}
                             index={index}
                             onRemove={requestRemove}
-                            onToggle={toggleCompletado}
+                            onToggle={completarOReabrir}
                             selected={selectedReqId === req.id}
                             onSelect={handleSelectReq}
-                            onVisto={fetchModule}
                           />
                         ))}
                       </ul>
@@ -342,6 +353,7 @@ function DetalleModulo() {
                       adjuntos={selectedReq.adjuntos ?? []}
                       onAdd={(archivo) => addAdjunto(selectedReq.id, archivo)}
                       onRemove={(adjuntoId) => removeAdjunto(selectedReq.id, adjuntoId)}
+                      puedeQuitar={puedeModificarItem(selectedReq)}
                     />
                     <div className="h-px bg-cuarto/10" />
                     <div>

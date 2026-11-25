@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faTag, faFlag, faUser, faUsers } from '@fortawesome/free-solid-svg-icons';
 import { DndContext, closestCenter, DragOverlay } from '@dnd-kit/core';
@@ -12,6 +11,7 @@ import FilterDropdown from '../../../components/FilterDropdown';
 import CreateCategoryButton from '../components/CreateCategoryButton';
 import CategoryForm, { CATEGORY_FORM_ID } from '../components/CategoryForm';
 import ModalActions from '../../../components/ModalActions';
+import { ErrorAviso } from '../../../components/FormKit';
 import CategoryCard from '../components/CategoryCard';
 import SortableCategoryCard from '../components/SortableCategoryCard';
 import EquipoModal from '../components/EquipoModal';
@@ -27,32 +27,23 @@ import { useEstadosPrioridades } from '../contexts/EstadosPrioridadesContext';
 
 function Tablero() {
   const { esPersonal, esDueno } = useAmbito();
-  const { puedeGestionarEquipo } = usePermisosTablero();
+  const { puedeGestionarEquipo, puedeReordenar } = usePermisosTablero();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [creando, setCreando] = useState(false);
   const [isEquipoOpen, setIsEquipoOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState(null);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [autoEditId] = useState(() => searchParams.get('editar'));
   const { branding } = useBranding();
   const { estados, prioridades } = useEstadosPrioridades();
-  const { categories, loading, fetchCategories, createCategory, updateCategory, cambiarEstadoCategory, removeCategory, reorderCategories } = useCategories();
+  const { categories, loading, error, fetchCategories, createCategory, updateCategory, cambiarEstadoCategory, removeCategory, reorderCategories } = useCategories();
   const { isOpen: isDeleteOpen, confirming: deleting, requestRemove, cancelRemove, confirmRemove, pendingId: deletingId } = useConfirmDelete(removeCategory);
   const { result: filteredCategories, query, setQuery, sort, setSort, filters, setFilter, clearFilters, hasActiveFilters } = useSearchSort(categories, { persistKey: esPersonal ? 'categorias_personal' : 'categorias' });
-  const isReorderDisabled = query.trim() !== '' || sort !== 'custom' || hasActiveFilters;
+  const filtrosImpidenOrden = query.trim() !== '' || sort !== 'custom' || hasActiveFilters;
+  const isReorderDisabled = !puedeReordenar || filtrosImpidenOrden;
   const sensors = useDragSensors();
 
   useEffect(() => {
     fetchCategories();
   }, [fetchCategories]);
-
-  const limpiarAutoEdit = () => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.delete('editar');
-      return next;
-    }, { replace: true });
-  };
 
   const cerrarCrear = () => setIsModalOpen(false);
 
@@ -70,7 +61,8 @@ function Tablero() {
     if (!over || active.id === over.id) return;
     const oldIndex = categories.findIndex((c) => c.id === active.id);
     const newIndex = categories.findIndex((c) => c.id === over.id);
-    reorderCategories(arrayMove(categories, oldIndex, newIndex).map((c) => c.id));
+    // Si falla, el hook ya devuelve el orden anterior y expone el error.
+    reorderCategories(arrayMove(categories, oldIndex, newIndex).map((c) => c.id)).catch(() => {});
   };
 
   return (
@@ -113,6 +105,12 @@ function Tablero() {
       </AppHeader>
 
       <main className="px-[1em] sm:px-[1.5em] xl:px-[2em] py-[1em] sm:py-[1.5em]">
+        {error && (
+          <div className="mb-[0.75em]">
+            <ErrorAviso>{error}</ErrorAviso>
+          </div>
+        )}
+
         {loading && (
           <TableroSkeleton etiqueta={!esPersonal ? 'Cargando el tablero' : esDueno ? 'Cargando tu tablero' : 'Cargando el tablero compartido'} />
         )}
@@ -152,7 +150,7 @@ function Tablero() {
               </div>
             ) : (
               <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-                {isReorderDisabled && (
+                {puedeReordenar && filtrosImpidenOrden && (
                   <p className="text-[0.75em] text-cuarto/40 font-roboto mb-[0.75em]">
                     Limpia los filtros y selecciona "Personalizado" para reordenar las categorías.
                   </p>
@@ -167,8 +165,6 @@ function Tablero() {
                         onCambiarEstado={cambiarEstadoCategory}
                         onRemove={requestRemove}
                         dragDisabled={isReorderDisabled}
-                        autoEdit={cat.id === autoEditId}
-                        onAutoEditDone={limpiarAutoEdit}
                       />
                     ))}
                   </div>

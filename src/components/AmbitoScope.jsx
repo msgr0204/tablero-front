@@ -7,6 +7,8 @@ import { TableroPantallaSkeleton } from '../modules/tablero/components/TableroSk
 // La clonación del catálogo personal solo corre una vez por carga de la app.
 // Guardar la promesa fuera de React evita que StrictMode o remontajes por key
 // disparen la clonación en paralelo. El índice único del backend es la red final.
+// Nunca pasa de un usuario a otro porque cerrar sesión recarga la página
+// (lib/sesion.js).
 let inicializacionPropia = null;
 
 // Fija el ámbito y el tablero activo (owner) ANTES de renderizar las páginas
@@ -36,8 +38,11 @@ function AmbitoScope({ ambito, children }) {
       return;
     }
     if (!inicializacionPropia) {
+      // Si falla, el tablero igual carga, y la promesa se descarta para
+      // reintentar en la próxima entrada: quedarse con el fallo dejaba al
+      // usuario sin catálogo hasta recargar.
       inicializacionPropia = tableroPersonalService.inicializar()
-        .catch(() => { /* si ya existe o falla, el tablero igual carga */ });
+        .catch(() => { inicializacionPropia = null; });
     }
     inicializacionPropia.finally(() => { if (vigente) setListo(true); });
     return () => { vigente = false; };

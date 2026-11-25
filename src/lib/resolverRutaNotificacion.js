@@ -17,7 +17,7 @@ function resolverRutaNotificacion(notificacion) {
   if (!destino) return null;
 
   if (entidad === 'Categoria' && destino.categoria_id) {
-    return `/tablero?editar=${destino.categoria_id}`;
+    return `/tablero/${destino.categoria_id}/modulos`;
   }
 
   if ((entidad === 'Modulo' || entidad === 'ObservacionModulo') && destino.categoria_id && destino.modulo_id) {
