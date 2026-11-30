@@ -2,6 +2,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowRight } from '@fortawesome/free-solid-svg-icons';
 import { describirAccion, describirEntidad, TONOS } from '../lib/descripcion';
 import { formatearFechaHora } from '../../../lib/formatFecha';
+import { formatearCodigo } from '../../../lib/codigoRequerimiento';
 
 // Una línea del feed. Se lee como una frase: quién, qué hizo, sobre qué y cuándo.
 function EntradaAuditoria({ entrada }) {
@@ -49,6 +50,13 @@ function EntradaAuditoria({ entrada }) {
             Estaba entregado por {entrada.snapshot.cerrado_por}
             {entrada.snapshot.cerrado_at && ` el ${formatearFechaHora(entrada.snapshot.cerrado_at)}`}
             {entrada.snapshot.veces_reabierto > 1 && ` · reabierto ${entrada.snapshot.veces_reabierto} veces`}
+          </p>
+        )}
+
+        {entrada.snapshot?.depende_de && (
+          <p className="mt-[0.4em] text-[0.75em] text-cuarto/45 font-roboto">
+            {formatearCodigo(entrada.snapshot.depende_de.codigo) ?? 'Un requerimiento sin código'}
+            {entrada.snapshot.depende_de.texto && ` · ${entrada.snapshot.depende_de.texto}`}
           </p>
         )}
 

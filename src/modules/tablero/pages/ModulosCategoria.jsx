@@ -23,6 +23,7 @@ import useConfirmDelete from '../../../hooks/useConfirmDelete';
 import useDraft from '../../../hooks/useDraft';
 import useTableroBase from '../hooks/useTableroBase';
 import usePermisosTablero from '../hooks/usePermisosTablero';
+import useEventosTablero from '../../../hooks/useEventosTablero';
 import { useAmbito } from '../../../context/AmbitoContext';
 import { ErrorAviso } from '../../../components/FormKit';
 import { useBranding } from '../../../context/BrandingContext';
@@ -72,6 +73,20 @@ function ModulosCategoria() {
     });
     fetchModules();
   }, [categoriaId, fetchCategory, fetchModules, navigate, base]);
+
+  // Lo que pasa en esta categoría o dentro de sus módulos. Si otra persona la
+  // borró, no queda nada que mostrar aquí: se vuelve al tablero.
+  useEventosTablero(
+    async () => {
+      const encontrada = await fetchCategory();
+      if (!encontrada) {
+        navigate(base, { replace: true });
+        return;
+      }
+      fetchModules({ silencioso: true });
+    },
+    (evento) => evento.categoria_id === categoriaId || modules.some((m) => m.id === evento.modulo_id)
+  );
 
   const handleCreateModule = async (payload) => {
     await createModule(payload);

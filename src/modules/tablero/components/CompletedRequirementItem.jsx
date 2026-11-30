@@ -1,6 +1,7 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCheck, faTrash } from '@fortawesome/free-solid-svg-icons';
 import Badge from '../../../components/Badge';
+import CodigoRequerimiento from './CodigoRequerimiento';
 import useIsTouchDevice from '../../../hooks/useIsTouchDevice';
 import { useEstadosPrioridades } from '../contexts/EstadosPrioridadesContext';
 import usePermisosTablero from '../hooks/usePermisosTablero';
@@ -49,6 +50,7 @@ function CompletedRequirementItem({ req, index, onRemove, onToggle, selected, on
           Entregado: {formatearFecha(req.completado_at)}
         </span>
       )}
+      <CodigoRequerimiento codigo={req.codigo} />
       <Badge config={getEstado(req.estado)} size="sm" />
       <Badge config={getPrioridad(req.prioridad)} size="sm" />
       <Badge config={getTipo(req.tipo)} size="sm" />

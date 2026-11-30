@@ -3,11 +3,14 @@ import { createPortal } from 'react-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBell } from '@fortawesome/free-solid-svg-icons';
 import useNotificaciones from '../hooks/useNotificaciones';
+import useEventosTablero from '../hooks/useEventosTablero';
+import { useAmbito } from '../context/AmbitoContext';
 import NotificationDetailModal from './NotificationDetailModal';
 import NotificationHistoryModal from './NotificationHistoryModal';
 import { iconoEntidad, tiempoRelativo } from '../lib/notificacionFormato';
 
 function NotificationBell() {
+  const { esPersonal } = useAmbito();
   const [open, setOpen] = useState(false);
   const [dropdownPos, setDropdownPos] = useState({ top: 0, right: 0 });
   const [detalleAbierto, setDetalleAbierto] = useState(null);
@@ -24,6 +27,14 @@ function NotificationBell() {
   useEffect(() => {
     fetchNoLeidas();
   }, [fetchNoLeidas]);
+
+  // Cada cambio del tablero de empresa puede traer una notificación nueva. El
+  // personal es silencioso: no genera notificaciones que contar.
+  useEventosTablero(() => {
+    if (esPersonal) return;
+    fetchNoLeidas();
+    if (open) fetchNotificaciones();
+  });
 
   useEffect(() => {
     if (!open) return;

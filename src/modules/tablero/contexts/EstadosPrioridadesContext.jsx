@@ -1,7 +1,11 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import estadoPrioridadService from '../services/estadoPrioridadService';
+import useEventosTablero from '../../../hooks/useEventosTablero';
 
 const EstadosPrioridadesContext = createContext(null);
+
+const ENTIDADES_DEL_CATALOGO = ['Estado', 'Prioridad', 'Tipo'];
+const esDelCatalogo = (evento) => ENTIDADES_DEL_CATALOGO.includes(evento.entidad);
 
 function EstadosPrioridadesProvider({ children }) {
   const [estados, setEstados] = useState([]);
@@ -11,9 +15,10 @@ function EstadosPrioridadesProvider({ children }) {
   const [mutating, setMutating] = useState(false);
   const [error, setError] = useState(null);
 
-  const fetchAll = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchAll = useCallback(async ({ silencioso = false } = {}) => {
+    if (!silencioso) setLoading(true);
+    // Un refresco silencioso no borra el aviso que la persona puede estar leyendo.
+    if (!silencioso) setError(null);
     try {
       const [estadosData, prioridadesData, tiposData] = await Promise.all([
         estadoPrioridadService.getEstados(),
@@ -33,6 +38,10 @@ function EstadosPrioridadesProvider({ children }) {
   useEffect(() => {
     fetchAll();
   }, [fetchAll]);
+
+  // Si alguien renombra un estado o cambia cuál cierra, todas las pantallas
+  // abiertas lo ven sin recargar: el catálogo es la única fuente de esas etiquetas.
+  useEventosTablero(() => fetchAll({ silencioso: true }), esDelCatalogo);
 
   const createEstado = async (payload) => {
     setMutating(true);

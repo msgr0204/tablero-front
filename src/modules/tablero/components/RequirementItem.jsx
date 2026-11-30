@@ -2,11 +2,12 @@ import { useState, useEffect, useRef } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faGripVertical, faPen, faCheck, faXmark, faTrash } from '@fortawesome/free-solid-svg-icons';
+import { faGripVertical, faPen, faCheck, faXmark, faTrash, faLink } from '@fortawesome/free-solid-svg-icons';
 import Badge from '../../../components/Badge';
+import CodigoRequerimiento from './CodigoRequerimiento';
+import { formatearCodigo } from '../../../lib/codigoRequerimiento';
 import StatusFields from './StatusFields';
 import DeliveryFields from './DeliveryFields';
-import ObservationList from './ObservationList';
 import VistoBadge from './VistoBadge';
 import ConfirmDiscardModal from '../../../components/ConfirmDiscardModal';
 import useIsTouchDevice from '../../../hooks/useIsTouchDevice';
@@ -14,7 +15,7 @@ import { useEstadosPrioridades } from '../contexts/EstadosPrioridadesContext';
 import usePermisosTablero from '../hooks/usePermisosTablero';
 import { formatearFecha, formatearFechaHora } from '../../../lib/formatFecha';
 
-function RequirementItem({ req, index, onUpdate, onRemove, onAddObs, onToggle, selected, onSelect, onVisto, arrastrable = false }) {
+function RequirementItem({ req, index, onUpdate, onRemove, onToggle, selected, onSelect, onVisto, onConfirmarCierre, arrastrable = false }) {
   const isTouch = useIsTouchDevice();
   const { getEstado, getPrioridad, getTipo, esEstadoFinal } = useEstadosPrioridades();
   const { puedeModificarItem, puedeCerrar } = usePermisosTablero();
@@ -68,6 +69,10 @@ function RequirementItem({ req, index, onUpdate, onRemove, onAddObs, onToggle, s
       setEditing(false);
       return;
     }
+    // Elegir un estado de cierre aquí es completarlo: se pregunta lo mismo que
+    // en el check si todavía depende de trabajo abierto.
+    const completa = esFinal && !esEstadoFinal(req.estado);
+    if (completa && onConfirmarCierre && !(await onConfirmarCierre(req))) return;
     setSaving(true);
     try {
       await onUpdate(req.id, {
@@ -137,12 +142,22 @@ function RequirementItem({ req, index, onUpdate, onRemove, onAddObs, onToggle, s
               {req.texto}
             </span>
             <div className="flex items-center gap-[0.4em] flex-wrap mt-[0.3em]">
+              <CodigoRequerimiento codigo={req.codigo} />
               <Badge config={getEstado(req.estado)} size="sm" />
               <Badge config={getPrioridad(req.prioridad)} size="sm" />
               <Badge config={getTipo(req.tipo)} size="sm" />
               <span onClick={(e) => e.stopPropagation()}>
                 <VistoBadge entidad="Requerimiento" entidadId={req.id} visto={req.visto} onMarcado={onVisto} />
               </span>
+              {req.dependencias_abiertas?.length > 0 && (
+                <span
+                  title="Depende de requerimientos que siguen abiertos"
+                  className="flex items-center gap-[0.3em] text-[0.7em] font-roboto text-tercero"
+                >
+                  <FontAwesomeIcon icon={faLink} className="text-[0.9em]" />
+                  Depende de {req.dependencias_abiertas.map((d) => formatearCodigo(d.codigo) ?? '…').join(', ')}
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-[0.75em] flex-wrap mt-[0.2em]">
               {req.creado_por && (
@@ -227,17 +242,6 @@ function RequirementItem({ req, index, onUpdate, onRemove, onAddObs, onToggle, s
             size="sm"
           />
           <DeliveryFields fecha={fechaEntrega} onFechaChange={setFechaEntrega} /* diasMaximos={diasMaximos} onDiasMaximosChange={setDiasMaximos} */ />
-        </div>
-      )}
-
-      {!editing && selected && (
-        <div className="ml-[1.9em]">
-          <ObservationList
-            observaciones={req.observaciones ?? []}
-            onAdd={(texto) => onAddObs(req.id, texto)}
-            draftKey={`obs_req_${req.id}`}
-            hideList
-          />
         </div>
       )}
 

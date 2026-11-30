@@ -115,6 +115,50 @@ Permisos en UI: `hooks/usePermisosTablero.js` es el espejo de la matriz del back
 
 Entregar/reabrir una categoría o un módulo sin ser su autor va por `components/EntregaMenu.jsx` (menú con el estado destino → `PATCH /:id/estado`), no por el formulario de edición, que sigue siendo solo del autor.
 
+## Vistas del tablero: Categorías, Lista y Kanban
+
+- Son pestañas (`components/VistasTablero.jsx`) dentro de CADA tablero (`/tablero`, `/tablero-personal` y `/equipos/:ownerId`, más `/lista` y `/kanban`), no entradas del Sidebar: cambian cómo se ve el tablero actual, no a qué tablero se va. `TituloTablero` da el mismo encabezado a las tres.
+- `ListaRequerimientos` y `KanbanRequerimientos` piden al servidor los requerimientos del tablero entero (`requerimientoService.listar`/`kanban`), que ya filtra por visibilidad y devuelve las categorías para el filtro. Los filtros se recuerdan por tablero con `useDraft` (clave con `useTableroBase()`), porque una categoría de un tablero no existe en otro. `FiltrosRequerimientos` es la barra compartida; sus constantes viven en `lib/filtrosRequerimientos.js`, no en el `.jsx`, para no romper el fast refresh.
+- **Lote (Lista):** una acción a la vez sobre lo seleccionado de la página visible; cambiar filtro, orden o página suelta la selección. El servidor valida cada ítem con su permiso y devuelve `fallidos` con su motivo, que la página muestra.
+- **Kanban:** soltar una tarjeta (solo desde su asa, para no robarle el scroll al dedo) llama a `PATCH /modulos/requirements/:id/estado`. Antes de llamar se revisa la misma regla del servidor (`motivoParaNoMover`). El movimiento es optimista con vuelta atrás si falla. "Mover a" es la alternativa con teclado o dedo, con los destinos no permitidos deshabilitados y su motivo.
+- Abrir un requerimiento desde Lista o Kanban navega a su módulo con `state: { requerimientoId }` (estado de navegación, no query param), y `DetalleModulo` lo deja abierto en su panel.
+- **Código y dependencias:** `CodigoRequerimiento` y `lib/codigoRequerimiento.js#formatearCodigo` escriben `REQ-041` igual en todas partes. Las dependencias se ven y se cambian en el panel de detalle (`DependenciasPanel`). Completar algo con `dependencias_abiertas` se pregunta antes, por cualquier puerta (check, edición en la fila, Kanban, lote), con `hooks/useConfirmacion.js` (promesa: `if (!(await confirmar({...}))) return;`) y `components/ConfirmacionModal.jsx`.
+- Vencido es `lib/vencimiento.js#estaVencido`, que compara el día `'YYYY-MM-DD'` contra el día de hoy del navegador, nunca contra un instante. Lo completado no vence.
+- `useModuleDetail#fetchModule({ silencioso: true })` refresca sin pasar por `loading`, que cambia toda la página al esqueleto. Úsalo para refrescos tras una acción (marcar visto, cambiar dependencias).
+
+## Ficha del requerimiento
+
+- `components/FichaRequerimiento.jsx` reúne todo lo de un requerimiento en pestañas:
+  - **Resumen:** datos, trazabilidad (creado, completado, reaperturas, último cambio, leídos del propio documento) y observaciones, con su campo para agregar.
+  - **Dependencias.**
+  - **Adjuntos.**
+  - **Historial:** `GET /modulos/requirements/:id/historial`, mostrado con `EntradaAuditoria` de auditoría.
+- Editar los datos sigue siendo en la fila (y del autor): la ficha muestra y reúne.
+- Vive en `DetalleModulo`. En escritorio va en el panel derecho; en el teléfono (`useMediaQuery('(min-width: 1024px)')`) abre como hoja con `Modal`, porque el panel quedaría debajo de toda la lista. Lista y Kanban llegan a ella navegando al módulo con `state: { requerimientoId }`.
+
+## Tiempo real
+
+- `context/EventosTableroProvider.jsx` abre la conexión del tablero actual. Va en `TableroProviders` (App.jsx) con la misma key que el catálogo, así cambiar de tablero la cierra. La reconexión vive en `lib/conexionEventos.js`, fuera de React para poder probarla:
+  - pide un ticket nuevo en cada conexión, porque el de la URL vence;
+  - espera cada vez más entre reintentos (hasta 30 s);
+  - se renueva cuando el servidor manda `renovar`;
+  - reconecta al volver a la pestaña;
+  - al reconectar avisa `resincronizar`.
+- Para escuchar, `hooks/useEventosTablero(alCambiar, afecta)`: agrupa las ráfagas (un lote de cien llega como cien avisos) y llama a `alCambiar` cuando `afecta(evento)` lo dice, y siempre tras `resincronizar`. El evento trae solo ids (`entidad`, `entidad_id`, `categoria_id`, `modulo_id`): se vuelve a pedir lo propio por los services de siempre.
+- La recarga que dispara un evento es SIEMPRE silenciosa: `fetchX({ silencioso: true })` o `recargar()`. No pasa por `loading` (no vuelve al esqueleto ni atenúa) ni borra el `error` que la persona puede estar leyendo.
+- Quién escucha qué:
+  - **Tablero:** categorías, módulos y requerimientos (`lib/eventos.js#cambiaElContenido`).
+  - **ModulosCategoria:** lo de su categoría o sus módulos.
+  - **DetalleModulo:** lo de su módulo o su categoría; si ya no existe, vuelve atrás.
+  - **Lista y Kanban:** el contenido del tablero.
+  - **EstadosPrioridadesContext:** el catálogo.
+  - **NotificationBell:** todo, solo en empresa.
+- Llegan también los cambios propios: así otra pestaña de la misma persona se mantiene al día, y la recarga silenciosa solo confirma lo que ya se ve.
+
+## Mi perfil
+
+`modules/perfil/pages/Perfil.jsx` + `hooks/useMiPerfil.js`: cada persona cambia su nombre y su contraseña; lo demás de la cuenta lo gestiona un admin en Gestión de usuarios. Tras guardar el nombre, `AuthContext#actualizarUsuario` lo refleja en el header sin recargar el perfil.
+
 ## Cómo trabajamos en este proyecto
 
 - El usuario prueba todo manualmente en su navegador — nunca correr `npm run dev` salvo que lo pida explícitamente.

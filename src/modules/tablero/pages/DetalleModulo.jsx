@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useCallback } from 'react';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faCubes, faListCheck, faCommentDots, faPen, faMagnifyingGlass, faTag, faFlag, faLayerGroup, faPlus } from '@fortawesome/free-solid-svg-icons';
 import { DndContext, closestCenter, DragOverlay } from '@dnd-kit/core';
@@ -15,8 +15,13 @@ import ModalActions from '../../../components/ModalActions';
 import ObservationList from '../components/ObservationList';
 import RequirementItem from '../components/RequirementItem';
 import CompletedRequirementItem from '../components/CompletedRequirementItem';
-import RequirementAttachments from '../components/RequirementAttachments';
 import EntregaMenu from '../components/EntregaMenu';
+import FichaRequerimiento from '../components/FichaRequerimiento';
+import ConfirmacionModal from '../../../components/ConfirmacionModal';
+import useConfirmacion from '../../../hooks/useConfirmacion';
+import useEventosTablero from '../../../hooks/useEventosTablero';
+import useMediaQuery from '../../../hooks/useMediaQuery';
+import { textoDependenciasAbiertas, formatearCodigo } from '../../../lib/codigoRequerimiento';
 import { DetalleModuloSkeleton } from '../components/TableroSkeletons';
 import auditoriaService from '../../auditoria/services/auditoriaService';
 import useModuleDetail from '../hooks/useModuleDetail';
@@ -33,11 +38,14 @@ import { useEstadosPrioridades } from '../contexts/EstadosPrioridadesContext';
 function DetalleModulo() {
   const { categoriaId, moduloId } = useParams();
   const navigate = useNavigate();
+  // Al llegar desde la Lista o el Kanban, el requerimiento elegido viaja en el
+  // estado de la navegación (no en la URL, que no hay que limpiar después).
+  const preseleccionado = useLocation().state?.requerimientoId ?? null;
   const base = useTableroBase();
   const { puedeModificarItem, puedeCrearHijo, puedeReordenar } = usePermisosTablero();
   const { esPersonal } = useAmbito();
   const { branding } = useBranding();
-  const { estados, prioridades, tipos, getEstado, getPrioridad, getTipo } = useEstadosPrioridades();
+  const { estados, prioridades, tipos, getEstado, getPrioridad } = useEstadosPrioridades();
   const sensors = useDragSensors();
   const {
     module, loading, error, fetchModule, updateDetail, cambiarEstado,
@@ -55,15 +63,51 @@ function DetalleModulo() {
   const [activeTab, setActiveTab] = useState('detalle');
   const [guardandoReq, setGuardandoReq] = useState(false);
   const [guardandoModulo, setGuardandoModulo] = useState(false);
+  const { confirmar, dialogo } = useConfirmacion();
+  const pantallaAncha = useMediaQuery('(min-width: 1024px)');
 
   useEffect(() => {
     fetchModule().then((found) => {
-      if (!found) navigate(`${base}/${categoriaId}/modulos`, { replace: true });
+      if (!found) {
+        navigate(`${base}/${categoriaId}/modulos`, { replace: true });
+        return;
+      }
       // Deja constancia de que esta persona abrió el módulo. No se espera la
       // respuesta: es trazabilidad, no debe retrasar la pantalla.
-      else if (found?.id) auditoriaService.registrarVista('Modulo', found.id, found.nombre);
+      auditoriaService.registrarVista('Modulo', found.id, found.nombre);
+      const elegido = found.requerimientos.find((r) => r.id === preseleccionado);
+      if (elegido) {
+        setSelectedReqId(elegido.id);
+        auditoriaService.registrarVista('Requerimiento', elegido.id, elegido.texto);
+      }
     });
-  }, [fetchModule, categoriaId, navigate, base]);
+  }, [fetchModule, categoriaId, navigate, base, preseleccionado]);
+
+  const refrescar = useCallback(() => fetchModule({ silencioso: true }), [fetchModule]);
+
+  // Lo que pasa dentro de este módulo, al módulo mismo o a su categoría (al
+  // borrar una categoría se van sus módulos sin auditar cada uno). Si ya no
+  // existe, se vuelve a la categoría.
+  useEventosTablero(
+    async () => {
+      const encontrado = await fetchModule({ silencioso: true });
+      if (!encontrado) navigate(`${base}/${categoriaId}/modulos`, { replace: true });
+    },
+    (evento) => evento.modulo_id === moduloId || evento.entidad_id === moduloId || evento.entidad_id === categoriaId
+  );
+
+  // Completar algo que depende de trabajo abierto no se impide (el equipo puede
+  // tener razones), pero se pregunta: es el error que las dependencias existen
+  // para evitar.
+  const confirmarCierre = useCallback(async (requerimiento) => {
+    const abiertas = requerimiento?.dependencias_abiertas ?? [];
+    if (abiertas.length === 0) return true;
+    return confirmar({
+      titulo: '¿Completar de todos modos?',
+      mensaje: textoDependenciasAbiertas(abiertas),
+      confirmLabel: 'Completar',
+    });
+  }, [confirmar]);
 
   const reqs = module?.requerimientos ?? [];
   const { result: filteredReqs, query, setQuery, filters, setFilter, hasActiveFilters } = useSearchSort(reqs, { searchKey: 'texto', persistKey: esPersonal ? 'requerimientos_personal' : 'requerimientos' });
@@ -114,9 +158,23 @@ function DetalleModulo() {
     reorderRequirements([...reordered.map((r) => r.id), ...completados.map((r) => r.id)]).catch(() => {});
   };
 
+  const propsDeFicha = (requerimiento) => ({
+    requerimiento,
+    onAgregarObservacion: (texto) => addReqObservation(requerimiento.id, texto),
+    onEditarObservacion: (obsId, texto) => editReqObservation(requerimiento.id, obsId, texto),
+    onQuitarObservacion: (obsId) => removeReqObservation(requerimiento.id, obsId),
+    onAgregarAdjunto: (archivo) => addAdjunto(requerimiento.id, archivo),
+    onQuitarAdjunto: (adjuntoId) => removeAdjunto(requerimiento.id, adjuntoId),
+    puedeQuitarAdjunto: puedeModificarItem(requerimiento),
+    onCambioDependencias: refrescar,
+  });
+
   // Completar y reabrir se lanzan desde el check de la fila, que no tiene dónde
   // mostrar un fallo: el motivo lo muestra la página con el error del hook.
-  const completarOReabrir = (reqId, completado) => toggleCompletado(reqId, completado).catch(() => {});
+  const completarOReabrir = async (reqId, completado) => {
+    if (completado && !(await confirmarCierre(reqs.find((r) => r.id === reqId)))) return;
+    toggleCompletado(reqId, completado).catch(() => {});
+  };
 
   return (
     <div className="min-h-dvh bg-primero text-cuarto font-roboto">
@@ -248,11 +306,11 @@ function DetalleModulo() {
                             index={index}
                             onUpdate={updateRequirement}
                             onRemove={requestRemove}
-                            onAddObs={addReqObservation}
                             onToggle={completarOReabrir}
                             selected={selectedReqId === req.id}
                             onSelect={handleSelectReq}
-                            onVisto={fetchModule}
+                            onVisto={refrescar}
+                            onConfirmarCierre={confirmarCierre}
                           />
                         ))}
                       </ul>
@@ -267,11 +325,11 @@ function DetalleModulo() {
                                 index={index}
                                 onUpdate={updateRequirement}
                                 onRemove={requestRemove}
-                                onAddObs={addReqObservation}
                                 onToggle={completarOReabrir}
                                 selected={selectedReqId === req.id}
                                 onSelect={handleSelectReq}
-                                onVisto={fetchModule}
+                                onVisto={refrescar}
+                                onConfirmarCierre={confirmarCierre}
                                 arrastrable
                               />
                             ))}
@@ -317,60 +375,41 @@ function DetalleModulo() {
             </div>
           </div>
 
-          {/* Columna derecha: tabs de detalle de requerimiento / observaciones generales */}
+          {/* Columna derecha: en escritorio, la ficha del requerimiento elegido y
+              las observaciones del módulo; en el teléfono la ficha abre como
+              hoja (abajo), porque aquí quedaría debajo de toda la lista. */}
           <div className="bg-primero-claro border border-cuarto/10 rounded-[1em] flex flex-col overflow-hidden">
-            <div className="flex items-center gap-[0.5em] px-[1.25em] sm:px-[1.5em] py-[0.85em] border-b border-cuarto/10 flex-shrink-0">
-              <button
-                onClick={() => setActiveTab('detalle')}
-                className={`flex-1 flex items-center justify-center gap-[0.5em] h-[2.25em] rounded-[0.5em] text-[0.8em] font-semibold font-poppins transition-all duration-200 ${activeTab === 'detalle' ? 'bg-segundo/15 text-segundo border border-segundo/30' : 'text-cuarto/40 hover:text-cuarto/60 border border-transparent'}`}
-              >
-                <FontAwesomeIcon icon={faListCheck} className="text-[0.85em]" />
-                Detalle requerimiento
-              </button>
-              <button
-                onClick={() => setActiveTab('generales')}
-                className={`flex-1 flex items-center justify-center gap-[0.5em] h-[2.25em] rounded-[0.5em] text-[0.8em] font-semibold font-poppins transition-all duration-200 ${activeTab === 'generales' ? 'bg-segundo/15 text-segundo border border-segundo/30' : 'text-cuarto/40 hover:text-cuarto/60 border border-transparent'}`}
-              >
-                <FontAwesomeIcon icon={faCommentDots} className="text-[0.85em]" />
-                Observaciones generales
-              </button>
-            </div>
+            {pantallaAncha ? (
+              <div className="flex items-center gap-[0.5em] px-[1.25em] sm:px-[1.5em] py-[0.85em] border-b border-cuarto/10 flex-shrink-0">
+                <button
+                  onClick={() => setActiveTab('detalle')}
+                  className={`flex-1 flex items-center justify-center gap-[0.5em] h-[2.25em] rounded-[0.5em] text-[0.8em] font-semibold font-poppins transition-all duration-200 ${activeTab === 'detalle' ? 'bg-segundo/15 text-segundo border border-segundo/30' : 'text-cuarto/40 hover:text-cuarto/60 border border-transparent'}`}
+                >
+                  <FontAwesomeIcon icon={faListCheck} className="text-[0.85em]" />
+                  Ficha del requerimiento
+                </button>
+                <button
+                  onClick={() => setActiveTab('generales')}
+                  className={`flex-1 flex items-center justify-center gap-[0.5em] h-[2.25em] rounded-[0.5em] text-[0.8em] font-semibold font-poppins transition-all duration-200 ${activeTab === 'generales' ? 'bg-segundo/15 text-segundo border border-segundo/30' : 'text-cuarto/40 hover:text-cuarto/60 border border-transparent'}`}
+                >
+                  <FontAwesomeIcon icon={faCommentDots} className="text-[0.85em]" />
+                  Observaciones del módulo
+                </button>
+              </div>
+            ) : (
+              <p className="flex items-center gap-[0.5em] px-[1.25em] py-[0.85em] border-b border-cuarto/10 text-[0.85em] font-semibold text-cuarto font-poppins uppercase tracking-wider">
+                <FontAwesomeIcon icon={faCommentDots} className="text-segundo/60 text-[0.9em]" />
+                Observaciones del módulo
+              </p>
+            )}
 
             <div className="flex-1 lg:max-h-[40em] lg:overflow-y-auto px-[1.25em] sm:px-[1.5em] py-[1.25em]">
-              {activeTab === 'detalle' ? (
+              {pantallaAncha && activeTab === 'detalle' ? (
                 selectedReq ? (
-                  <div className="flex flex-col gap-[1em]">
-                    <div>
-                      <p className="text-[0.95em] text-cuarto/80 font-roboto leading-snug">{selectedReq.texto}</p>
-                      <div className="flex items-center gap-[0.4em] flex-wrap mt-[0.4em]">
-                        <Badge config={getEstado(selectedReq.estado)} size="sm" />
-                        <Badge config={getPrioridad(selectedReq.prioridad)} size="sm" />
-                        <Badge config={getTipo(selectedReq.tipo)} size="sm" />
-                      </div>
-                    </div>
-                    <div className="h-px bg-cuarto/10" />
-                    <RequirementAttachments
-                      adjuntos={selectedReq.adjuntos ?? []}
-                      onAdd={(archivo) => addAdjunto(selectedReq.id, archivo)}
-                      onRemove={(adjuntoId) => removeAdjunto(selectedReq.id, adjuntoId)}
-                      puedeQuitar={puedeModificarItem(selectedReq)}
-                    />
-                    <div className="h-px bg-cuarto/10" />
-                    <div>
-                      <p className="text-[0.75em] font-semibold text-cuarto/40 font-poppins uppercase tracking-wider mb-[0.75em]">
-                        Observaciones ({(selectedReq.observaciones ?? []).length})
-                      </p>
-                      <ObservationList
-                        observaciones={selectedReq.observaciones ?? []}
-                        onRemove={(obsId) => removeReqObservation(selectedReq.id, obsId)}
-                        onEdit={(obsId, texto) => editReqObservation(selectedReq.id, obsId, texto)}
-                        hideInput
-                      />
-                    </div>
-                  </div>
+                  <FichaRequerimiento key={selectedReq.id} {...propsDeFicha(selectedReq)} />
                 ) : (
                   <div className="flex items-center justify-center h-[8em] border border-dashed border-cuarto/15 rounded-[0.6em]">
-                    <p className="text-[0.85em] text-cuarto/25 italic font-roboto">Selecciona un requerimiento para ver su detalle</p>
+                    <p className="text-[0.85em] text-cuarto/25 italic font-roboto">Selecciona un requerimiento para ver su ficha</p>
                   </div>
                 )
               ) : (
@@ -437,6 +476,21 @@ function DetalleModulo() {
         onCancel={cancelRemove}
         onConfirm={confirmRemove}
       />
+
+      {!pantallaAncha && (
+        <Modal
+          isOpen={Boolean(selectedReq)}
+          onClose={() => setSelectedReqId(null)}
+          eyebrow={module.nombre}
+          title={formatearCodigo(selectedReq?.codigo) ?? 'Requerimiento'}
+          icon={faListCheck}
+          size="lg"
+        >
+          {selectedReq && <FichaRequerimiento key={selectedReq.id} {...propsDeFicha(selectedReq)} />}
+        </Modal>
+      )}
+
+      <ConfirmacionModal {...dialogo} />
     </div>
   );
 }

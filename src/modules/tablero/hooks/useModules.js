@@ -7,10 +7,13 @@ function useModules(categoriaId) {
   const [mutating, setMutating] = useState(false);
   const [error, setError] = useState(null);
 
-  const fetchModules = useCallback(async () => {
+  // `silencioso`: refrescar por un cambio que llegó en tiempo real sin volver
+  // al esqueleto de carga.
+  const fetchModules = useCallback(async ({ silencioso = false } = {}) => {
     if (!categoriaId) return;
-    setLoading(true);
-    setError(null);
+    if (!silencioso) setLoading(true);
+    // Un refresco silencioso no borra el aviso que la persona puede estar leyendo.
+    if (!silencioso) setError(null);
     try {
       const data = await moduleService.getByCategory(categoriaId);
       setModules(data);

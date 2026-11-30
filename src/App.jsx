@@ -6,6 +6,8 @@ import SeleccionarPlantilla from "./modules/auth/pages/SeleccionarPlantilla";
 import Tablero from "./modules/tablero/pages/Tablero";
 import ModulosCategoria from "./modules/tablero/pages/ModulosCategoria";
 import DetalleModulo from "./modules/tablero/pages/DetalleModulo";
+import ListaRequerimientos from "./modules/tablero/pages/ListaRequerimientos";
+import KanbanRequerimientos from "./modules/tablero/pages/KanbanRequerimientos";
 import ConfiguracionEstados from "./modules/tablero/pages/ConfiguracionEstados";
 import Equipos from "./modules/tablero/pages/Equipos";
 import Auditoria from "./modules/auditoria/pages/Auditoria";
@@ -19,18 +21,24 @@ import AmbitoScope from "./components/AmbitoScope";
 import { AuthProvider } from "./context/AuthContext";
 import { BrandingProvider } from "./context/BrandingContext";
 import { AmbitoProvider, useAmbito } from "./context/AmbitoContext";
+import EventosTableroProvider from "./context/EventosTableroProvider";
 import { EstadosPrioridadesProvider } from "./modules/tablero/contexts/EstadosPrioridadesContext";
 
 // El catálogo y las páginas se remontan cuando cambia el ámbito o el tablero
 // que se está viendo (key = ambito + owner), para que nunca queden en memoria
 // datos del otro tablero al alternar entre el propio y uno compartido.
+// El tiempo real va por fuera del catálogo para que este también pueda
+// escucharlo, y con la misma key: cambiar de tablero cierra su conexión.
 function TableroProviders({ children }) {
     const { ambito, ownerId } = useAmbito();
+    const tablero = `${ambito}:${ownerId ?? 'propio'}`;
     return (
         <BrandingProvider>
-            <EstadosPrioridadesProvider key={`${ambito}:${ownerId ?? 'propio'}`}>
-                {children}
-            </EstadosPrioridadesProvider>
+            <EventosTableroProvider key={tablero}>
+                <EstadosPrioridadesProvider key={tablero}>
+                    {children}
+                </EstadosPrioridadesProvider>
+            </EventosTableroProvider>
         </BrandingProvider>
     );
 }
@@ -82,6 +90,8 @@ function App() {
 
                         {/* Tablero de empresa (el de siempre) */}
                         <Route path="/tablero" element={<VistaEmpresa><Tablero /></VistaEmpresa>} />
+                        <Route path="/tablero/lista" element={<VistaEmpresa><ListaRequerimientos /></VistaEmpresa>} />
+                        <Route path="/tablero/kanban" element={<VistaEmpresa><KanbanRequerimientos /></VistaEmpresa>} />
                         <Route path="/tablero/:categoriaId/modulos" element={<VistaEmpresa><ModulosCategoria /></VistaEmpresa>} />
                         <Route path="/tablero/:categoriaId/modulos/:moduloId" element={<VistaEmpresa><DetalleModulo /></VistaEmpresa>} />
                         <Route path="/tablero/configuracion-estados" element={<VistaEmpresa><ConfiguracionEstados /></VistaEmpresa>} />
@@ -92,6 +102,8 @@ function App() {
 
                         {/* Mi tablero (personal) — reusa las mismas páginas en ámbito personal */}
                         <Route path="/tablero-personal" element={<VistaPersonal><Tablero /></VistaPersonal>} />
+                        <Route path="/tablero-personal/lista" element={<VistaPersonal><ListaRequerimientos /></VistaPersonal>} />
+                        <Route path="/tablero-personal/kanban" element={<VistaPersonal><KanbanRequerimientos /></VistaPersonal>} />
                         <Route path="/tablero-personal/:categoriaId/modulos" element={<VistaPersonal><ModulosCategoria /></VistaPersonal>} />
                         <Route path="/tablero-personal/:categoriaId/modulos/:moduloId" element={<VistaPersonal><DetalleModulo /></VistaPersonal>} />
                         <Route path="/tablero-personal/configuracion-estados" element={<VistaPersonal><ConfiguracionEstados /></VistaPersonal>} />
@@ -104,6 +116,8 @@ function App() {
 
                         {/* Entrar a un tablero de equipo (owner en la URL) — reusa las mismas páginas en ámbito personal */}
                         <Route path="/equipos/:ownerId" element={<VistaPersonal><Tablero /></VistaPersonal>} />
+                        <Route path="/equipos/:ownerId/lista" element={<VistaPersonal><ListaRequerimientos /></VistaPersonal>} />
+                        <Route path="/equipos/:ownerId/kanban" element={<VistaPersonal><KanbanRequerimientos /></VistaPersonal>} />
                         <Route path="/equipos/:ownerId/:categoriaId/modulos" element={<VistaPersonal><ModulosCategoria /></VistaPersonal>} />
                         <Route path="/equipos/:ownerId/:categoriaId/modulos/:moduloId" element={<VistaPersonal><DetalleModulo /></VistaPersonal>} />
                         <Route path="/equipos/:ownerId/configuracion-estados" element={<VistaPersonal><ConfiguracionEstados /></VistaPersonal>} />

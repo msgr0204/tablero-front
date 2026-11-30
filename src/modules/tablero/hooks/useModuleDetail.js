@@ -7,9 +7,13 @@ function useModuleDetail(moduleId) {
   const [mutating, setMutating] = useState(false);
   const [error, setError] = useState(null);
 
-  const fetchModule = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  // `silencioso` refresca los datos sin pasar por `loading`: la página cambia a
+  // su esqueleto mientras carga, así que un refresco tras marcar "visto" o
+  // cambiar una dependencia la hacía parpadear y perder el scroll.
+  const fetchModule = useCallback(async ({ silencioso = false } = {}) => {
+    if (!silencioso) setLoading(true);
+    // Un refresco silencioso no borra el aviso que la persona puede estar leyendo.
+    if (!silencioso) setError(null);
     try {
       const data = await moduleService.getById(moduleId);
       setModule(data);
@@ -18,7 +22,7 @@ function useModuleDetail(moduleId) {
       setError(err.message);
       return null;
     } finally {
-      setLoading(false);
+      if (!silencioso) setLoading(false);
     }
   }, [moduleId]);
 

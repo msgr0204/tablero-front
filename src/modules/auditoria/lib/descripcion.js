@@ -1,6 +1,7 @@
 import {
   faPlus, faPen, faTrash, faArrowsUpDown, faCircleCheck, faRotateLeft,
   faEye, faPaperclip, faUserPlus, faUserMinus, faPalette, faTableColumns, faClockRotateLeft,
+  faLink, faLinkSlash, faKey,
 } from '@fortawesome/free-solid-svg-icons';
 
 // Cómo se lee cada acción en el feed. El log guarda verbos cortos; aquí se
@@ -17,6 +18,9 @@ const ACCIONES = {
   marcar_visto: { texto: 'confirmó haber visto', icon: faEye, tono: 'tenue' },
   adjuntar: { texto: 'adjuntó una imagen a', icon: faPaperclip, tono: 'neutro' },
   quitar_adjunto: { texto: 'quitó una imagen de', icon: faPaperclip, tono: 'peligro' },
+  agregar_dependencia: { texto: 'agregó una dependencia a', icon: faLink, tono: 'neutro' },
+  quitar_dependencia: { texto: 'quitó una dependencia de', icon: faLinkSlash, tono: 'neutro' },
+  cambiar_contrasena: { texto: 'cambió la contraseña de', icon: faKey, tono: 'tenue' },
   conceder_acceso: { texto: 'dio acceso a', icon: faUserPlus, tono: 'neutro' },
   revocar_acceso: { texto: 'quitó el acceso a', icon: faUserMinus, tono: 'peligro' },
   inicializar_tablero: { texto: 'inicializó', icon: faTableColumns, tono: 'tenue' },

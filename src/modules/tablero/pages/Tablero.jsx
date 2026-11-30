@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faTag, faFlag, faUser, faUsers } from '@fortawesome/free-solid-svg-icons';
+import { faTag, faFlag, faUsers } from '@fortawesome/free-solid-svg-icons';
 import { DndContext, closestCenter, DragOverlay } from '@dnd-kit/core';
 import { SortableContext, arrayMove, rectSortingStrategy } from '@dnd-kit/sortable';
 import AppHeader from '../../../components/AppHeader';
@@ -15,6 +15,10 @@ import { ErrorAviso } from '../../../components/FormKit';
 import CategoryCard from '../components/CategoryCard';
 import SortableCategoryCard from '../components/SortableCategoryCard';
 import EquipoModal from '../components/EquipoModal';
+import TituloTablero from '../components/TituloTablero';
+import useEventosTablero from '../../../hooks/useEventosTablero';
+import { cambiaElContenido } from '../lib/eventos';
+import VistasTablero from '../components/VistasTablero';
 import { TableroSkeleton } from '../components/TableroSkeletons';
 import usePermisosTablero from '../hooks/usePermisosTablero';
 import useCategories from '../hooks/useCategories';
@@ -45,6 +49,10 @@ function Tablero() {
     fetchCategories();
   }, [fetchCategories]);
 
+  // Las tarjetas muestran conteos y avance de lo que tienen dentro: cualquier
+  // cambio de otra persona en categorías, módulos o requerimientos los mueve.
+  useEventosTablero(() => fetchCategories({ silencioso: true }), cambiaElContenido);
+
   const cerrarCrear = () => setIsModalOpen(false);
 
   const handleCreate = async (payload) => {
@@ -68,26 +76,7 @@ function Tablero() {
   return (
     <div className="min-h-dvh bg-primero text-cuarto font-roboto">
       <AppHeader logoUrl={branding?.logoUrl} nombreMarca={branding?.nombreMarca}>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-[0.5em]">
-            <h1 className="text-[0.9em] sm:text-[1.05em] font-semibold font-poppins text-cuarto tracking-tight truncate">
-              {!esPersonal ? 'Tablero de Requerimientos' : esDueno ? 'Mi tablero' : 'Tablero compartido'}
-            </h1>
-            {esPersonal && (
-              <span className={`hidden sm:inline-flex items-center gap-[0.35em] px-[0.6em] py-[0.15em] rounded-full text-[0.7em] font-poppins font-medium flex-shrink-0 border ${esDueno ? 'bg-segundo/15 border-segundo/30 text-segundo' : 'bg-tercero/15 border-tercero/30 text-tercero'}`}>
-                <FontAwesomeIcon icon={esDueno ? faUser : faUsers} className="text-[0.7em]" />
-                {esDueno ? 'Personal' : 'Colaborador'}
-              </span>
-            )}
-          </div>
-          <p className="text-[0.75em] text-cuarto/60 mt-[0.1em] hidden sm:block">
-            {!esPersonal
-              ? 'Organiza y gestiona tus requerimientos por categorías'
-              : esDueno
-                ? 'Tu espacio privado, solo quien invites lo ve'
-                : 'Colaboras aquí: solo puedes editar lo que tú creas'}
-          </p>
-        </div>
+        <TituloTablero />
         {/* La navegación entre tableros vive en el sidebar y en /equipos. El
             header solo lleva acciones de ESTE tablero: gestionar el equipo (solo
             el dueño de su propio tablero personal). */}
@@ -105,6 +94,8 @@ function Tablero() {
       </AppHeader>
 
       <main className="px-[1em] sm:px-[1.5em] xl:px-[2em] py-[1em] sm:py-[1.5em]">
+        <VistasTablero />
+
         {error && (
           <div className="mb-[0.75em]">
             <ErrorAviso>{error}</ErrorAviso>

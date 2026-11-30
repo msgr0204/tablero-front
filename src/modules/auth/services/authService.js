@@ -16,6 +16,16 @@ const authService = {
     return data;
   },
 
+  actualizarPerfil: async ({ nombre }) => {
+    const { data } = await apiClient.patch('/auth/perfil', { nombre });
+    return data;
+  },
+
+  cambiarContrasena: async ({ actual, nueva }) => {
+    const { data } = await apiClient.patch('/auth/contrasena', { actual, nueva });
+    return data;
+  },
+
   getPlantillasBranding: async () => {
     const { data } = await apiClient.get('/plantillas-branding');
     return data;

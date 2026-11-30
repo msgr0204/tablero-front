@@ -7,9 +7,12 @@ function useCategories() {
   const [mutating, setMutating] = useState(false);
   const [error, setError] = useState(null);
 
-  const fetchCategories = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  // `silencioso`: refrescar por un cambio que llegó en tiempo real sin volver
+  // al esqueleto de carga.
+  const fetchCategories = useCallback(async ({ silencioso = false } = {}) => {
+    if (!silencioso) setLoading(true);
+    // Un refresco silencioso no borra el aviso que la persona puede estar leyendo.
+    if (!silencioso) setError(null);
     try {
       const data = await categoryService.getAll();
       setCategories(data);

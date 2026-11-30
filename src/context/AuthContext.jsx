@@ -52,8 +52,14 @@ function AuthProvider({ children }) {
 
   const logout = cerrarSesion;
 
+  // Lo que la persona cambia de su propia cuenta (Mi perfil) se refleja ya en
+  // el header y los menús, sin esperar a recargar el perfil.
+  const actualizarUsuario = useCallback((cambios) => {
+    setUsuario((prev) => (prev ? { ...prev, ...cambios } : prev));
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ usuario, tenant, loading, login, register, logout, setTenant }}>
+    <AuthContext.Provider value={{ usuario, tenant, loading, login, register, logout, setTenant, actualizarUsuario }}>
       {children}
     </AuthContext.Provider>
   );
