@@ -3,12 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faArrowLeft, faBuilding, faEnvelope, faUserShield, faPhone, faLocationDot, faIdCard, faUserPen, faKey, faCircleCheck,
+  faBell, faArrowUpFromBracket,
 } from '@fortawesome/free-solid-svg-icons';
 import AppHeader from '../../../components/AppHeader';
 import { Campo, Seccion, ErrorAviso, inputClass } from '../../../components/FormKit';
 import { useAuth } from '../../../context/AuthContext';
 import { useBranding } from '../../../context/BrandingContext';
 import useMiPerfil from '../hooks/useMiPerfil';
+import useAvisosPush from '../hooks/useAvisosPush';
+import { esIOS } from '../../../lib/pwa';
 
 const LARGO_MINIMO_CONTRASENA = 6;
 
@@ -68,6 +71,9 @@ function Perfil() {
           <Seccion icon={faKey} titulo="Contraseña">
             <FormularioContrasena onCambiar={cambiarContrasena} cambiando={cambiandoContrasena} />
           </Seccion>
+          <Seccion icon={faBell} titulo="Avisos en este dispositivo">
+            <AvisosDelDispositivo />
+          </Seccion>
           <p className="text-[0.72em] text-cuarto/35 font-roboto">
             El rol, el cargo y el estado de tu cuenta los gestiona un administrador desde Gestión de usuarios.
           </p>
@@ -76,6 +82,8 @@ function Perfil() {
     </div>
   );
 }
+
+const botonSecundario = 'self-start flex items-center gap-[0.4em] px-[1.1em] h-[2.5em] rounded-[0.55em] text-[0.8em] font-semibold font-poppins bg-cuarto/5 text-cuarto/80 border border-cuarto/15 hover:bg-cuarto/10 hover:text-cuarto transition-colors disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-segundo/50';
 
 const botonPrincipal = 'self-start flex items-center gap-[0.4em] px-[1.1em] h-[2.5em] rounded-[0.55em] text-[0.8em] font-semibold font-poppins bg-segundo text-primero-oscuro hover:bg-segundo-claro transition-colors disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-segundo/50';
 
@@ -193,6 +201,71 @@ function FormularioContrasena({ onCambiar, cambiando }) {
         {cambiando ? 'Cambiando...' : 'Cambiar contraseña'}
       </button>
     </form>
+  );
+}
+
+const QUE_AVISA = 'Te llega un aviso cuando otra persona completa, reabre, edita, comenta, le adjunta un archivo o elimina algo que creaste, cuando alguien agrega o completa algo en tu tablero personal y cuando te dan acceso a un tablero. Lo que haces tú no te llega.';
+
+function Explicacion({ children }) {
+  return <p className="text-[0.8em] text-cuarto/60 font-roboto leading-relaxed">{children}</p>;
+}
+
+// Los avisos se activan por dispositivo: cada teléfono o computador tiene su
+// propio permiso, así que esta sección habla siempre de "este dispositivo".
+function AvisosDelDispositivo() {
+  const { estado, procesando, error, activar, desactivar, reintentar } = useAvisosPush();
+  const ios = esIOS();
+
+  return (
+    <div className="flex flex-col gap-[0.75em]">
+      <ErrorAviso>{error}</ErrorAviso>
+      {estado === 'cargando' && <Explicacion>Consultando...</Explicacion>}
+      {estado === 'error' && (
+        <button type="button" onClick={reintentar} className={botonSecundario}>Reintentar</button>
+      )}
+      {estado === 'activo' && (
+        <>
+          <Hecho>Activos en este dispositivo</Hecho>
+          <Explicacion>{QUE_AVISA}</Explicacion>
+          <button type="button" onClick={desactivar} disabled={procesando} className={botonSecundario}>
+            {procesando ? 'Desactivando...' : 'Desactivar avisos'}
+          </button>
+        </>
+      )}
+      {estado === 'inactivo' && (
+        <>
+          <Explicacion>{QUE_AVISA}</Explicacion>
+          <button type="button" onClick={activar} disabled={procesando} className={botonPrincipal}>
+            <FontAwesomeIcon icon={faBell} />
+            {procesando ? 'Activando...' : 'Activar avisos'}
+          </button>
+        </>
+      )}
+      {estado === 'requiere-instalar' && (
+        <Explicacion>
+          En iPhone y iPad los avisos solo llegan con Tareq instalada. En Safari toca Compartir{' '}
+          <FontAwesomeIcon icon={faArrowUpFromBracket} className="text-segundo" />{' '}
+          y luego «Agregar a inicio». Abre Tareq desde ese ícono, inicia sesión y actívalos aquí.
+        </Explicacion>
+      )}
+      {estado === 'denegado' && (
+        <Explicacion>
+          {ios
+            ? 'Bloqueaste los avisos de Tareq. Para recibirlos, actívalos en Ajustes › Notificaciones › Tareq y vuelve a esta pantalla.'
+            : 'Bloqueaste los avisos de Tareq en este navegador. Para recibirlos, permite las notificaciones de este sitio en la configuración del navegador.'}
+        </Explicacion>
+      )}
+      {estado === 'no-soportado' && (
+        <Explicacion>
+          {ios
+            ? 'Este dispositivo no admite avisos de apps web: se necesita iOS 16.4 o superior.'
+            : 'Este navegador no admite avisos. Prueba con Chrome, Edge, Firefox o Safari actualizados.'}
+        </Explicacion>
+      )}
+      {estado === 'sin-configurar' && (
+        <Explicacion>Los avisos todavía no están habilitados en el servidor de Tareq.</Explicacion>
+      )}
+    </div>
   );
 }
 

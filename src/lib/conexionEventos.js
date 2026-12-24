@@ -13,7 +13,10 @@ const ESPERA_MAXIMA_MS = 30 * 1000;
  * Vive fuera de React para poder probar estos casos sin montar componentes; el
  * provider solo la arranca y la cierra.
  */
-export function abrirConexionEventos({ pedirTicket, urlDelFlujo, alAvisar, FuenteEventos = globalThis.EventSource, documento = globalThis.document }) {
+export function abrirConexionEventos({
+  pedirTicket, urlDelFlujo, alAvisar,
+  FuenteEventos = globalThis.EventSource, documento = globalThis.document, ventana = globalThis.window,
+}) {
   let fuente = null;
   let espera = null;
   let vigente = true;
@@ -58,21 +61,26 @@ export function abrirConexionEventos({ pedirTicket, urlDelFlujo, alAvisar, Fuent
     fuente.onerror = reintentar;
   }
 
-  // Un portátil que despierta o un teléfono que vuelve a la pestaña pueden traer
-  // la conexión caída y un reintento lejano: se reconecta ya.
-  const alVolver = () => {
-    if (documento.visibilityState === 'visible' && (!fuente || fuente.readyState === FuenteEventos.CLOSED)) {
+  // Un portátil que despierta, un teléfono que vuelve a la app o una red que
+  // regresa pueden traer la conexión caída y un reintento lejano: se reconecta ya.
+  const reconectarYa = () => {
+    if (!fuente || fuente.readyState === FuenteEventos.CLOSED) {
       intentos = 0;
       conectar();
     }
   };
+  const alVolver = () => {
+    if (documento.visibilityState === 'visible') reconectarYa();
+  };
 
   conectar();
   documento.addEventListener('visibilitychange', alVolver);
+  ventana.addEventListener('online', reconectarYa);
 
   return () => {
     vigente = false;
     documento.removeEventListener('visibilitychange', alVolver);
+    ventana.removeEventListener('online', reconectarYa);
     cerrarFuente();
   };
 }

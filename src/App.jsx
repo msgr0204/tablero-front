@@ -18,6 +18,9 @@ import Perfil from "./modules/perfil/pages/Perfil";
 import PrivateRoute from "./components/PrivateRoute";
 import AdminRoute from "./components/AdminRoute";
 import AmbitoScope from "./components/AmbitoScope";
+import AvisosPush from "./components/AvisosPush";
+import AvisoSinConexion from "./components/AvisoSinConexion";
+import AvisoInstalarApp from "./components/AvisoInstalarApp";
 import { AuthProvider } from "./context/AuthContext";
 import { BrandingProvider } from "./context/BrandingContext";
 import { AmbitoProvider, useAmbito } from "./context/AmbitoContext";
@@ -78,6 +81,9 @@ function App() {
                     relativa), para que la futura migración no cambie nada y sin
                     los warnings en consola. */}
                 <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+                    <AvisosPush />
+                    <AvisoSinConexion />
+                    <AvisoInstalarApp />
                     <Routes>
                         <Route path="/auth" element={<AuthLayout />}>
                             <Route path="login" element={<Login />} />

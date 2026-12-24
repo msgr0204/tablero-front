@@ -1,4 +1,4 @@
-import apiClient from '../../../lib/apiClient';
+import apiClient, { ESPERA_SUBIDA_MS } from '../../../lib/apiClient';
 import normalizeDate from '../../../lib/normalizeDate';
 
 function normalizeObservacion(obs) {
@@ -121,6 +121,7 @@ const moduleService = {
     formData.append('archivo', archivo);
     const { data } = await apiClient.post(`/modulos/requirements/${reqId}/adjuntos`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: ESPERA_SUBIDA_MS,
     });
     return normalizeRequerimiento(data);
   },

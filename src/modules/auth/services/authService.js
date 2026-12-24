@@ -1,4 +1,4 @@
-import apiClient from '../../../lib/apiClient';
+import apiClient, { ESPERA_SUBIDA_MS } from '../../../lib/apiClient';
 
 const authService = {
   login: async ({ email, password }) => {
@@ -41,6 +41,7 @@ const authService = {
     formData.append('logo', archivo);
     const { data } = await apiClient.patch('/tenant/logo', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: ESPERA_SUBIDA_MS,
     });
     return data;
   },

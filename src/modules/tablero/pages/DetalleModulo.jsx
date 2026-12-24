@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faCubes, faListCheck, faCommentDots, faPen, faMagnifyingGlass, faTag, faFlag, faLayerGroup, faPlus } from '@fortawesome/free-solid-svg-icons';
 import { DndContext, closestCenter, DragOverlay } from '@dnd-kit/core';
@@ -39,8 +39,10 @@ function DetalleModulo() {
   const { categoriaId, moduloId } = useParams();
   const navigate = useNavigate();
   // Al llegar desde la Lista o el Kanban, el requerimiento elegido viaja en el
-  // estado de la navegación (no en la URL, que no hay que limpiar después).
-  const preseleccionado = useLocation().state?.requerimientoId ?? null;
+  // estado de la navegación (no en la URL, que no hay que limpiar después). Un
+  // aviso push sí lo trae en la URL: puede abrir la app desde cero, sin estado.
+  const [parametros] = useSearchParams();
+  const preseleccionado = useLocation().state?.requerimientoId ?? parametros.get('requerimiento');
   const base = useTableroBase();
   const { puedeModificarItem, puedeCrearHijo, puedeReordenar } = usePermisosTablero();
   const { esPersonal } = useAmbito();

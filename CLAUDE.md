@@ -87,7 +87,8 @@ Siempre normalizar `''`/`undefined` a `null` antes de comparar contra lo que vin
 
 - `lib/apiClient.js` reemplaza `err.message` por el mensaje del backend (ya en español), así que en hooks y componentes `err.message` sirve tal cual en pantalla.
 - Toda acción sin formulario propio (completar, editar en la fila, entregar, reordenar, eliminar) deja su error en el hook, y `Tablero`, `ModulosCategoria` y `DetalleModulo` lo muestran con `<ErrorAviso>{error}</ErrorAviso>`. Quien llama a una mutación que relanza y no reacciona al fallo la cierra con `.catch(() => {})` y un comentario: nunca deja una promesa rechazada sin manejar.
-- Sesión: `lib/sesion.js#cerrarSesion` borra lo que el navegador guarda de la persona (`token`, `ambito`, `owner_id`, `draft_*`, `filtro_*`) y recarga en `/auth/login`, así no sobrevive nada en memoria del usuario anterior. Lo usan `AuthContext#logout` y el interceptor de `apiClient` ante un 401 de una petición con token (sesión vencida o cuenta desactivada).
+- Sesión: `lib/sesion.js#cerrarSesion` borra lo que el navegador guarda de la persona (`token`, `ambito`, `owner_id`, `draft_*`, `filtro_*`) y recarga en `/auth/login`, así no sobrevive nada en memoria del usuario anterior. Lo usan `AuthContext#logout` y el interceptor de `apiClient` ante un 401 de una petición con token (sesión vencida o cuenta desactivada). Lo que es del dispositivo y no de la persona (p. ej. `aviso_instalar_descartado`) no lleva esos prefijos y sobrevive al cierre.
+- Red: toda petición tiene límite de 20 s (las subidas de archivos, `ESPERA_SUBIDA_MS` = 60 s), porque en el teléfono la red se cae sin avisar y un "Guardando..." no puede quedar eterno. Sin respuesta del servidor, `apiClient` pone un mensaje en español (sin conexión / tardó demasiado); una petición cancelada a propósito se deja con su código. `components/AvisoSinConexion.jsx` muestra una franja mientras el dispositivo no tiene internet.
 
 ## Branding dinámico por tenant
 
@@ -142,7 +143,7 @@ Entregar/reabrir una categoría o un módulo sin ser su autor va por `components
   - pide un ticket nuevo en cada conexión, porque el de la URL vence;
   - espera cada vez más entre reintentos (hasta 30 s);
   - se renueva cuando el servidor manda `renovar`;
-  - reconecta al volver a la pestaña;
+  - reconecta al volver a la pestaña y al volver la red (`online`);
   - al reconectar avisa `resincronizar`.
 - Para escuchar, `hooks/useEventosTablero(alCambiar, afecta)`: agrupa las ráfagas (un lote de cien llega como cien avisos) y llama a `alCambiar` cuando `afecta(evento)` lo dice, y siempre tras `resincronizar`. El evento trae solo ids (`entidad`, `entidad_id`, `categoria_id`, `modulo_id`): se vuelve a pedir lo propio por los services de siempre.
 - La recarga que dispara un evento es SIEMPRE silenciosa: `fetchX({ silencioso: true })` o `recargar()`. No pasa por `loading` (no vuelve al esqueleto ni atenúa) ni borra el `error` que la persona puede estar leyendo.
@@ -157,7 +158,27 @@ Entregar/reabrir una categoría o un módulo sin ser su autor va por `components
 
 ## Mi perfil
 
-`modules/perfil/pages/Perfil.jsx` + `hooks/useMiPerfil.js`: cada persona cambia su nombre y su contraseña; lo demás de la cuenta lo gestiona un admin en Gestión de usuarios. Tras guardar el nombre, `AuthContext#actualizarUsuario` lo refleja en el header sin recargar el perfil.
+`modules/perfil/pages/Perfil.jsx` + `hooks/useMiPerfil.js`: cada persona cambia su nombre y su contraseña; lo demás de la cuenta lo gestiona un admin en Gestión de usuarios. Tras guardar el nombre, `AuthContext#actualizarUsuario` lo refleja en el header sin recargar el perfil. Ahí mismo, "Avisos en este dispositivo" (`hooks/useAvisosPush.js`) activa o desactiva el push (ver abajo).
+
+## App instalable (PWA) y avisos push
+
+Tareq se instala en la pantalla de inicio del teléfono (iPhone: Safari → Compartir → Agregar a inicio) y abre como app, sin barra del navegador. No hay App Store: es la misma web.
+
+- **Piezas:** `public/manifest.webmanifest`, íconos en `public/icons/` (recortados de `src/assets/tareq-icon.png`), metas de iOS en `index.html` (barra de estado `black`: el contenido nunca queda debajo de la barra ni del indicador de inicio, así que no hay que tocar safe areas) y `public/sw.js`.
+- **`public/sw.js`** (sin plugin, a mano) hace solo tres cosas:
+  - guarda los `/assets/*` del build (cache-first, hasta 60; llevan hash, nunca quedan viejos);
+  - si no hay red al abrir, muestra una pantalla propia de "Sin conexión";
+  - recibe los push y, al tocarlos, lleva a lo que cambió.
+  El `index.html` no se guarda nunca (uno viejo pediría archivos que ya no existen: pantalla en blanco), y lo que no es de este origen (la API en Railway, el SSE) no pasa por el service worker. Si se cambia la estrategia de caché, subir la versión del nombre del caché (`tareq-archivos-vN`): `activate` borra los demás.
+- **Registro:** `lib/pwa.js#registrarServiceWorker`, solo en producción (en desarrollo guardaría archivos de Vite que cambian a cada guardado), con `updateViaCache: 'none'`; `vercel.json` sirve `sw.js` y el manifest con `no-cache` y los `/assets/*` como inmutables. Para probarlo en local: `vite build` + `vite preview`. En el teléfono hace falta HTTPS (el despliegue de Vercel).
+- **Push en el front** (`lib/push.js`, `services/pushService.js`):
+  - En iPhone solo funciona con la app instalada (iOS 16.4+): `consultarEstado` devuelve `requiere-instalar` en Safari.
+  - `activar` pide el permiso ANTES de cualquier `await`: iOS solo muestra la pregunta si sale directo del toque.
+  - Nunca se crea una suscripción sin que la persona toque "Activar". `components/AvisosPush.jsx` (montado en App, dentro del Router) solo vuelve a registrar la que ya existe cada vez que se abre la app con sesión: cubre la renovación del navegador, otra persona en el mismo teléfono y un cambio de llaves.
+  - `AuthContext#logout` (salir a propósito) da de baja el dispositivo primero en local y luego en el servidor, con límite de 2,5 s. Una sesión que vence (401) NO la da de baja: el teléfono sigue siendo de esa persona.
+  - Tocar un aviso con la app abierta navega dentro de ella (mensaje `navegar` del service worker, ruta siempre de este origen); con la app cerrada la abre en esa ruta. `DetalleModulo` toma el requerimiento de `?requerimiento=` además del estado de la navegación, para abrir su ficha.
+  - El número sobre el ícono cuenta los avisos desde la última vez que la app estuvo a la vista; `AvisosPush` lo borra al volver.
+- **`components/AvisoInstalarApp.jsx`:** invita a instalar en pantallas táctiles (iPhone: explica el camino; Android: botón con `beforeinstallprompt`, que `lib/pwa.js` captura al importarse en `main.jsx`, antes de React). Sale también en el login: en iPhone la app instalada tiene su propia sesión, y es mejor instalar antes de entrar.
 
 ## Cómo trabajamos en este proyecto
 

@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, useCallback } from 'rea
 import authService from '../modules/auth/services/authService';
 import { resetBrandingColors } from '../lib/applyBrandingColors';
 import { limpiarSesionLocal, cerrarSesion } from '../lib/sesion';
+import { desactivarAlSalir } from '../lib/push';
 
 const AuthContext = createContext(null);
 
@@ -50,7 +51,12 @@ function AuthProvider({ children }) {
     return data;
   };
 
-  const logout = cerrarSesion;
+  // Salir a propósito también apaga los avisos de esta persona en el
+  // dispositivo; que la sesión venza (cerrarSesion desde apiClient) no.
+  const logout = async () => {
+    await desactivarAlSalir();
+    cerrarSesion();
+  };
 
   // Lo que la persona cambia de su propia cuenta (Mi perfil) se refleja ya en
   // el header y los menús, sin esperar a recargar el perfil.
