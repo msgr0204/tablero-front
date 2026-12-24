@@ -46,6 +46,9 @@ function TableroProviders({ children }) {
     );
 }
 
+
+
+
 // Envuelve una página del tablero fijando el ámbito 'empresa'. Es el flujo de
 // siempre: al entrar a rutas de empresa, el contexto vuelve a empresa.
 function VistaEmpresa({ children }) {
